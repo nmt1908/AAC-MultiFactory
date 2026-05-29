@@ -9,7 +9,7 @@ const BASIC_AUTH =
   "Basic " + Buffer.from(`${CCTV_USER}:${CCTV_PASS}`).toString("base64");
 
 export default defineConfig({
-  base: './', // Change to relative path for asset loading anywhere
+  base: '/ps/aac/', // Update to correct subfolder path for production
   plugins: [react()],
   optimizeDeps: {
     include: [
