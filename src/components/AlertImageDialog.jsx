@@ -34,11 +34,15 @@ function AlertImageDialog({
     const { t, i18n } = useTranslation('common');
     const [imgDims, setImgDims] = useState({ w: 0, h: 0 });
     const [isUpdating, setIsUpdating] = useState(false);
+    const [reasonStatus, setReasonStatus] = useState(null);
+    const [reasonText, setReasonText] = useState('');
     const imgRef = React.useRef(null);
 
-    // Reset image dims when alert changes
+    // Reset image dims and reason input when alert changes
     useEffect(() => {
         setImgDims({ w: 0, h: 0 });
+        setReasonStatus(null);
+        setReasonText('');
     }, [alert?.id]);
 
     // Fallback: detect dimensions if image is already loaded or cached
@@ -103,6 +107,17 @@ function AlertImageDialog({
         setIsUpdating(true);
         try {
             await onStatusUpdate(alert.id, status);
+        } finally {
+            setIsUpdating(false);
+        }
+    };
+
+    const handleStatusUpdateWithReason = async (status, reason) => {
+        if (isUpdating || !onStatusUpdate) return;
+        setIsUpdating(true);
+        try {
+            await onStatusUpdate(alert.id, status, reason);
+            setReasonStatus(null);
         } finally {
             setIsUpdating(false);
         }
@@ -230,46 +245,95 @@ function AlertImageDialog({
                         </div>
 
                         {/* Event Review Actions */}
-                        <div className="flex items-center gap-3">
-                            <button
-                                onClick={() => handleStatusUpdate('true')}
-                                disabled={isUpdating}
-                                className={`
-                                    flex items-center gap-2 px-6 py-3 rounded-2xl font-bold text-sm transition-all
-                                    bg-emerald-500/10 text-emerald-500 border-2 border-emerald-500/20 hover:bg-emerald-500 hover:text-white hover:border-emerald-500
-                                    ${alert.status === 'true' ? 'bg-emerald-500 text-white border-emerald-500 ring-4 ring-emerald-500/20' : ''}
-                                `}
-                            >
-                                <IoCheckmarkCircleOutline size={20} />
-                                {t('manageEvents.feedback.correct')}
-                            </button>
-                            
-                            <button
-                                onClick={() => handleStatusUpdate('fail')}
-                                disabled={isUpdating}
-                                className={`
-                                    flex items-center gap-2 px-6 py-3 rounded-2xl font-bold text-sm transition-all
-                                    bg-red-500/10 text-red-500 border-2 border-red-500/20 hover:bg-red-500 hover:text-white hover:border-red-500
-                                    ${alert.status === 'fail' ? 'bg-red-500 text-white border-red-500 ring-4 ring-red-500/20' : ''}
-                                `}
-                            >
-                                <IoCloseCircleOutline size={20} />
-                                {t('manageEvents.feedback.incorrect')}
-                            </button>
+                        {reasonStatus ? (
+                            <div className={`flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-slate-800/60 p-3 rounded-2xl border ${reasonStatus === 'true' ? 'border-emerald-500/20' : 'border-red-500/20'} max-w-lg w-full`}>
+                                <div className="flex-1 flex flex-col gap-1">
+                                    <span className={`text-[10px] font-bold ${reasonStatus === 'true' ? 'text-emerald-400' : 'text-red-400'} uppercase tracking-wider text-left`}>
+                                        {t('manageEvents.feedback.incorrectReasonLabel') || 'Reason?'}
+                                    </span>
+                                    <input
+                                        autoFocus
+                                        type="text"
+                                        value={reasonText}
+                                        onChange={(e) => setReasonText(e.target.value)}
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter') {
+                                                e.preventDefault();
+                                                if (reasonText.trim()) {
+                                                    handleStatusUpdateWithReason(reasonStatus, reasonText.trim());
+                                                }
+                                            } else if (e.key === 'Escape') {
+                                                setReasonStatus(null);
+                                            }
+                                        }}
+                                        placeholder={t('manageEvents.feedback.incorrectReasonPlaceholder') || 'Enter reason...'}
+                                        className={`bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200 focus:outline-none ${reasonStatus === 'true' ? 'focus:border-emerald-500' : 'focus:border-red-500'} placeholder:text-slate-600 w-full`}
+                                    />
+                                </div>
+                                <div className="flex items-end gap-2 mt-2 sm:mt-0">
+                                    <button
+                                        disabled={!reasonText.trim() || isUpdating}
+                                        onClick={() => handleStatusUpdateWithReason(reasonStatus, reasonText.trim())}
+                                        className={`px-4 py-2.5 rounded-xl ${reasonStatus === 'true' ? 'bg-emerald-500 hover:bg-emerald-600' : 'bg-red-500 hover:bg-red-600'} text-white text-xs font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center whitespace-nowrap`}
+                                    >
+                                        {t('manageEvents.feedback.incorrectConfirm') || 'Confirm'}
+                                    </button>
+                                    <button
+                                        onClick={() => setReasonStatus(null)}
+                                        className="px-3 py-2.5 rounded-xl bg-slate-850 hover:bg-slate-800 text-slate-400 hover:text-slate-200 text-xs font-bold transition-all flex items-center justify-center whitespace-nowrap border border-white/5"
+                                    >
+                                        {t('manageEvents.feedback.incorrectCancel') || 'Cancel'}
+                                    </button>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="flex items-center gap-3">
+                                <button
+                                    onClick={() => {
+                                        setReasonStatus('true');
+                                        setReasonText('');
+                                    }}
+                                    disabled={isUpdating}
+                                    className={`
+                                        flex items-center gap-2 px-6 py-3 rounded-2xl font-bold text-sm transition-all
+                                        bg-emerald-500/10 text-emerald-500 border-2 border-emerald-500/20 hover:bg-emerald-500 hover:text-white hover:border-emerald-500
+                                        ${alert.status === 'true' ? 'bg-emerald-500 text-white border-emerald-500 ring-4 ring-emerald-500/20' : ''}
+                                    `}
+                                >
+                                    <IoCheckmarkCircleOutline size={20} />
+                                    {t('manageEvents.feedback.correct')}
+                                </button>
+                                
+                                <button
+                                    onClick={() => {
+                                        setReasonStatus('fail');
+                                        setReasonText('');
+                                    }}
+                                    disabled={isUpdating}
+                                    className={`
+                                        flex items-center gap-2 px-6 py-3 rounded-2xl font-bold text-sm transition-all
+                                        bg-red-500/10 text-red-500 border-2 border-red-500/20 hover:bg-red-500 hover:text-white hover:border-red-500
+                                        ${alert.status === 'fail' ? 'bg-red-500 text-white border-red-500 ring-4 ring-red-500/20' : ''}
+                                    `}
+                                >
+                                    <IoCloseCircleOutline size={20} />
+                                    {t('manageEvents.feedback.incorrect')}
+                                </button>
 
-                            <button
-                                onClick={() => handleStatusUpdate('unclear')}
-                                disabled={isUpdating}
-                                className={`
-                                    flex items-center gap-2 px-6 py-3 rounded-2xl font-bold text-sm transition-all
-                                    bg-orange-500/10 text-orange-500 border-2 border-orange-500/20 hover:bg-orange-500 hover:text-white hover:border-orange-500
-                                    ${alert.status === 'unclear' ? 'bg-orange-500 text-white border-orange-500 ring-4 ring-orange-500/20' : ''}
-                                `}
-                            >
-                                <IoHelpCircleOutline size={20} />
-                                {t('manageEvents.feedback.unclear')}
-                            </button>
-                        </div>
+                                <button
+                                    onClick={() => handleStatusUpdate('unclear')}
+                                    disabled={isUpdating}
+                                    className={`
+                                        flex items-center gap-2 px-6 py-3 rounded-2xl font-bold text-sm transition-all
+                                        bg-orange-500/10 text-orange-500 border-2 border-orange-500/20 hover:bg-orange-500 hover:text-white hover:border-orange-500
+                                        ${alert.status === 'unclear' ? 'bg-orange-500 text-white border-orange-500 ring-4 ring-orange-500/20' : ''}
+                                    `}
+                                >
+                                    <IoHelpCircleOutline size={20} />
+                                    {t('manageEvents.feedback.unclear')}
+                                </button>
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>

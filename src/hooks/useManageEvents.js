@@ -3,7 +3,7 @@ import { currentConfig } from '../config/factoryConfig';
 
 const API_JSON_URL = `${currentConfig.apiBase}/getManageWarnings`;
 
-export function useManageEvents({ initialPage = 1, initialPerPage = 20 } = {}) {
+export function useManageEvents({ initialPage = 1, initialPerPage = 20, userData } = {}) {
     // Data State
     const [events, setEvents] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -126,12 +126,15 @@ export function useManageEvents({ initialPage = 1, initialPerPage = 20 } = {}) {
         setPagination(prev => ({ ...prev, currentPage: 1 }));
     };
 
-    const updateEventStatus = async (eventId, status) => {
+    const updateEventStatus = async (eventId, status, reason) => {
         try {
+            const body = { id: eventId, status };
+            if (reason) body.reason = reason;
+            if (userData?.empno) body.empno = userData.empno;
             const response = await fetch(`${currentConfig.apiBase}/updateEventStatus`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id: eventId, status })
+                body: JSON.stringify(body)
             });
             const data = await response.json();
             if (data.ret_code === 0) {

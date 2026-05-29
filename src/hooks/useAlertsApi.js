@@ -8,14 +8,10 @@ const POLLING_INTERVAL = 5000; // 5 seconds
 
 /**
  * Hook để polling alerts từ API
- * @param {Array} seenAlertIds - danh sách alert IDs đã xem
- * @param {boolean} editMode - edit mode state
- * @param {Object} viewCamera - camera đang view
- * @param {Object} viewedAlert - alert đang xem trong dialog
  * @param {Function} onPanelStateChange - callback khi cần thay đổi panel state
  * @returns {Object} { alerts, loading, error }
  */
-export function useAlertsApi(seenAlertIds, editMode, viewCamera, viewedAlert, onPanelStateChange) {
+export function useAlertsApi(editMode, viewCamera, viewedAlert, onPanelStateChange) {
     const [alerts, setAlerts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -66,11 +62,8 @@ export function useAlertsApi(seenAlertIds, editMode, viewCamera, viewedAlert, on
                     };
                 });
 
-                // Tính số alert CHƯA XEM
-                const seenSet = new Set(seenAlertIds || []);
-                const unseenAlerts = mapped.filter((ev) =>
-                    ev.id == null ? true : !seenSet.has(ev.id)
-                );
+                // Compute unseen alerts (since backend filters by status, all returned are unseen/actionable)
+                const unseenAlerts = mapped;
 
                 // Get current unseen IDs
                 const currentUnseenIds = new Set(unseenAlerts.map(a => a.id).filter(id => id != null));
@@ -113,7 +106,7 @@ export function useAlertsApi(seenAlertIds, editMode, viewCamera, viewedAlert, on
 
         const intervalId = setInterval(fetchAlerts, POLLING_INTERVAL);
         return () => clearInterval(intervalId);
-    }, [seenAlertIds, editMode, viewCamera, viewedAlert, onPanelStateChange]);
+    }, [editMode, viewCamera, viewedAlert, onPanelStateChange]);
 
     return { alerts, loading, error };
 }

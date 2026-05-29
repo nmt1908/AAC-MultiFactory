@@ -37,12 +37,16 @@ const DEFAULT_RANGES = {
 
 const FISHEYE_EXCEPT_CODES = ['B2006_WR', 'B2009_WR'];
 
-export default function Home({ userData, onLogout, onNavigateToManage }) {
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+
+export default function Home() {
+  const { userData, logout } = useAuth();
+  const navigate = useNavigate();
   const { t, i18n } = useTranslation('common');
   const [mapKey, setMapKey] = useState(0);
 
   // ===== Custom Hooks =====
-  const [seenAlertIds, setSeenAlertIds] = useLocalStorage('cctv_seen_alert_ids_v1', []);
   const { sensorReadings, setSensorReadings } = useSensorWebSocket();
   const { inspector, openInspector, closeInspector, toggleFullscreen, updateInspectorPosition, updateInspectorSize } = useInspector();
   const { alertState, showAlert, closeAlert } = useAlertDialog();
@@ -76,7 +80,7 @@ export default function Home({ userData, onLogout, onNavigateToManage }) {
     if (newViewCamera !== undefined) setViewCamera(newViewCamera);
   }, []);
 
-  const { alerts } = useAlertsApi(seenAlertIds, editMode, viewCamera, viewedAlert, handlePanelStateChange);
+  const { alerts } = useAlertsApi(editMode, viewCamera, viewedAlert, handlePanelStateChange);
 
   // ===== Effects =====
   // Add sensors to allCctv when sensorDetails loads
@@ -220,7 +224,7 @@ export default function Home({ userData, onLogout, onNavigateToManage }) {
     return map;
   }, [allCctv]);
 
-  const seenIdSet = useMemo(() => new Set(seenAlertIds || []), [seenAlertIds]);
+
 
   const camerasForMap = useMemo(() => {
     // Filter by floor if multiple floors exist
@@ -291,9 +295,7 @@ export default function Home({ userData, onLogout, onNavigateToManage }) {
 
       const rawAlert = cam.code ? latestAlertByCode[cam.code] : null;
 
-      // Nếu alert đã xem rồi → bỏ
-      const alertObj =
-        rawAlert && rawAlert.id != null && seenIdSet.has(rawAlert.id) ? null : rawAlert;
+      const alertObj = rawAlert;
 
       let alertColor = null;
       if (alertObj?.event_code === 'fire') alertColor = 'red';
@@ -319,7 +321,7 @@ export default function Home({ userData, onLogout, onNavigateToManage }) {
         alertColor,
       };
     });
-  }, [cameras, selectedFloor, alarmState, cctvByCode, latestAlertByCode, seenIdSet, sensorReadings, sensorDetails]);
+  }, [cameras, selectedFloor, alarmState, cctvByCode, latestAlertByCode, sensorReadings, sensorDetails]);
 
   const isInspector360 = useMemo(
     () =>
@@ -638,37 +640,6 @@ export default function Home({ userData, onLogout, onNavigateToManage }) {
     (alert) => {
       if (!alert) return;
 
-      // Smart grouping: mark similar alerts as seen
-      // Find all alerts from same camera, same event, within 30 seconds
-      const TIME_WINDOW = 30; // seconds
-      const clickedTime = alert.created_unix;
-      const clickedCamera = alert.camera_code;
-      const clickedEvent = alert.event_code?.toLowerCase?.();
-
-      const similarAlertIds = alerts
-        .filter((a) => {
-          if (!a.id || a.id === alert.id) return false;
-          if (a.camera_code !== clickedCamera) return false;
-          if (a.event_code?.toLowerCase?.() !== clickedEvent) return false;
-
-          // Within 30 second window
-          const timeDiff = Math.abs(a.created_unix - clickedTime);
-          return timeDiff <= TIME_WINDOW;
-        })
-        .map((a) => a.id)
-        .filter((id) => id != null);
-
-      // Mark clicked alert + similar alerts as seen
-      const idsToMark = [alert.id, ...similarAlertIds].filter((id) => id != null);
-
-      if (idsToMark.length > 0) {
-        setSeenAlertIds((prev) => {
-          const newSet = new Set(prev);
-          idsToMark.forEach((id) => newSet.add(id));
-          return Array.from(newSet);
-        });
-      }
-
       setViewedAlert(alert);
 
       if (!alert.camera_code) return;
@@ -681,13 +652,14 @@ export default function Home({ userData, onLogout, onNavigateToManage }) {
         setSelectedCameraId(cam.id);
       }
     },
-    [cameras, editMode, setSeenAlertIds, alerts]
+    [cameras, editMode, alerts]
   );
 
   const handleAlertStatusUpdate = useCallback(async (alertId, status, reason) => {
     try {
       const body = { id: alertId, status };
       if (reason) body.reason = reason;
+      if (userData?.empno) body.empno = userData.empno;
       const response = await fetch(`${currentConfig.apiBase}/updateEventStatus`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -699,16 +671,15 @@ export default function Home({ userData, onLogout, onNavigateToManage }) {
         if (viewedAlert?.id === alertId) {
           setViewedAlert(prev => ({ ...prev, status }));
         }
-        // Always mark as seen if confirmed
-        setSeenAlertIds(prev => {
-          if (prev.includes(alertId)) return prev;
-          return [...prev, alertId];
-        });
+        // Always update local view if confirmed
+        if (viewedAlert?.id === alertId) {
+          setViewedAlert(prev => ({ ...prev, status }));
+        }
       }
     } catch (err) {
       console.error("Update status failed:", err);
     }
-  }, [viewedAlert, setSeenAlertIds]);
+  }, [viewedAlert, userData?.empno]);
 
   const viewedAlertIndex = useMemo(() => {
     if (!viewedAlert || !alerts.length) return -1;
@@ -843,9 +814,9 @@ export default function Home({ userData, onLogout, onNavigateToManage }) {
         editMode={editMode}
         onToggleEditMode={toggleEditMode}
         onChangeLanguage={setLang}
-        onManageClick={onNavigateToManage}
+        onManageClick={() => navigate('/manage')}
         userData={userData}
-        onLogout={onLogout}
+        onLogout={() => logout(true)}
       />
 
       {/* RIGHT PANEL */}
@@ -862,11 +833,11 @@ export default function Home({ userData, onLogout, onNavigateToManage }) {
         unmappedCameras={unmappedCameras}
         onPickCameraCode={handlePickCameraCode}
         unmappedTotal={unmappedCameras.length}
-        alerts={alerts.filter(a => !seenIdSet.has(a.id))}
+        alerts={alerts}
         onAlertClick={handleAlertClick}
         onAlertStatusUpdate={handleAlertStatusUpdate}
         viewCamera={viewCamera}
-        seenAlertIds={seenAlertIds}
+
       />
 
       {/* Confirm dialogs */}

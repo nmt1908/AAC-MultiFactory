@@ -6,18 +6,28 @@ import {
     IoVideocamOutline, IoChevronBackOutline, IoSettingsOutline,
     IoPencilOutline, IoCheckmarkCircleOutline, IoAddCircleOutline,
     IoSaveOutline, IoRefreshOutline, IoEyeOutline, IoEyeOffOutline,
-    IoNotificationsOutline, IoNotificationsOffOutline, IoHelpCircleOutline
+    IoNotificationsOutline, IoNotificationsOffOutline, IoHelpCircleOutline,
+    IoDocumentTextOutline, IoPeopleOutline
 } from 'react-icons/io5';
 import EventCard from '../components/EventCard';
 import { useManageEvents } from '../hooks/useManageEvents';
 import Pagination from '../components/Pagination';
 import DateRangePicker from '../components/DateRangePicker';
 import BoundingBoxOverlay from '../components/BoundingBoxOverlay';
+import IncidentReports from './IncidentReports';
+import UserManagement from './UserManagement';
 import { currentConfig } from '../config/factoryConfig';
+import LanguageSwitcher from '../components/LanguageSwitcher';
+import ConfirmDialog from '../components/ConfirmDialog';
+
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
 
 const WARNING_IMAGE_BASE = currentConfig.storageBase;
 
-export default function ManageEvents({ onClose }) {
+export default function ManageEvents() {
+    const { userData, logout } = useAuth();
+    const navigate = useNavigate();
     const { t, i18n } = useTranslation('common');
     const {
         events,
@@ -28,16 +38,21 @@ export default function ManageEvents({ onClose }) {
         goToPage,
         updateFilters,
         updateEventStatus
-    } = useManageEvents({ initialPerPage: 16 });
+    } = useManageEvents({ initialPerPage: 16, userData });
 
     const [selectedEvent, setSelectedEvent] = useState(null);
     const [downloading, setDownloading] = useState(false);
     const [showImageViewer, setShowImageViewer] = useState(false);
     const [imgDims, setImgDims] = useState({ w: 0, h: 0 });
     const [zoomedImgDims, setZoomedImgDims] = useState({ w: 0, h: 0 });
+    const [reasonStatus, setReasonStatus] = useState(null);
+    const [reasonText, setReasonText] = useState('');
 
-    const [activeTab, setActiveTab] = useState('events'); // 'events' | 'cctv_list' | 'ai_config'
+    const [activeTab, setActiveTab] = useState(userData?.role === 'area_manager' ? 'incident_reports' : 'events');
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+    const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
+    const isAreaManager = userData?.role === 'area_manager';
 
     const [manageCams, setManageCams] = useState([]);
     const [camsLoading, setCamsLoading] = useState(false);
@@ -219,6 +234,8 @@ export default function ManageEvents({ onClose }) {
     useEffect(() => {
         setImgDims({ w: 0, h: 0 });
         setZoomedImgDims({ w: 0, h: 0 });
+        setReasonStatus(null);
+        setReasonText('');
     }, [selectedEvent?.id]);
 
     const displayEvents = events.map(ev => ({
@@ -344,7 +361,9 @@ export default function ManageEvents({ onClose }) {
                 </div>
 
                 <nav className="flex-1 py-4 overflow-y-auto px-3 space-y-1">
-                    <button
+                    {!isAreaManager && (
+                        <>
+                            <button
                         onClick={() => {
                             setActiveTab('events');
                             setIsSidebarOpen(false);
@@ -392,26 +411,82 @@ export default function ManageEvents({ onClose }) {
                         <IoSettingsOutline size={20} />
                         <span className="font-medium text-sm">{t('manageEvents.aiConfig')}</span>
                     </button>
+                        </>
+                    )}
+
+                    {currentConfig.factoryId === 'vg' && (
+                        <button
+                            onClick={() => {
+                                setActiveTab('incident_reports');
+                                setIsSidebarOpen(false);
+                            }}
+                            className={`
+                                w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all
+                                ${activeTab === 'incident_reports'
+                                    ? 'bg-slate-800 text-white shadow-inner ring-1 ring-white/10'
+                                    : 'hover:bg-slate-800/50 hover:text-white'}
+                            `}
+                        >
+                            <IoDocumentTextOutline size={20} />
+                            <span className="font-medium text-sm">{t('manageEvents.incidentReports')}</span>
+                        </button>
+                    )}
+
+                    {currentConfig.factoryId === 'vg' && (userData?.role === 'admin' || userData?.role === 'product_security') && (
+                        <button
+                            onClick={() => {
+                                setActiveTab('user_management');
+                                setIsSidebarOpen(false);
+                            }}
+                            className={`
+                                w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all
+                                ${activeTab === 'user_management'
+                                    ? 'bg-slate-800 text-white shadow-inner ring-1 ring-white/10'
+                                    : 'hover:bg-slate-800/50 hover:text-white'}
+                            `}
+                        >
+                            <IoPeopleOutline size={20} />
+                            <span className="font-medium text-sm">{t('manageEvents.userManagement', 'Phân quyền')}</span>
+                        </button>
+                    )}
                 </nav>
 
                 <div className="p-4 border-t border-slate-800">
-                    <button
-                        onClick={onClose}
-                        className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-400 hover:bg-red-500/10 hover:text-red-400 transition-all font-medium text-sm"
-                    >
-                        <IoChevronBackOutline size={20} />
-                        {t('manageEvents.exit')}
-                    </button>
+                    {isAreaManager ? (
+                        <button
+                            onClick={() => setShowLogoutConfirm(true)}
+                            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-400 hover:bg-red-500/10 hover:text-red-400 transition-all font-medium text-sm"
+                        >
+                            <IoChevronBackOutline size={20} />
+                            Đăng xuất
+                        </button>
+                    ) : (
+                        <button
+                            onClick={() => navigate('/home')}
+                            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-400 hover:bg-red-500/10 hover:text-red-400 transition-all font-medium text-sm"
+                        >
+                            <IoChevronBackOutline size={20} />
+                            {t('manageEvents.exit')}
+                        </button>
+                    )}
                 </div>
             </div>
 
             {/* Main Content Area */}
-            <div className="flex-1 flex flex-col min-w-0 bg-white shadow-inner relative">
+            <div 
+                className="flex-1 flex flex-col min-w-0 bg-white shadow-inner relative"
+                onClick={() => {
+                    if (isSidebarOpen) setIsSidebarOpen(false);
+                }}
+            >
                 {/* Header */}
                 <div className="flex items-center justify-between px-3 py-3 border-b border-slate-200 bg-white h-14 flex-shrink-0">
                     <div className="flex items-center gap-3">
                         <button
-                            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setIsSidebarOpen(!isSidebarOpen);
+                            }}
                             className="p-2 hover:bg-slate-100 rounded-lg transition-colors text-slate-600"
                             aria-label="Toggle Sidebar"
                         >
@@ -422,16 +497,20 @@ export default function ManageEvents({ onClose }) {
                                 {activeTab === 'events' && t('manageEvents.title')}
                                 {activeTab === 'cctv_list' && t('manageEvents.cctvList')}
                                 {activeTab === 'ai_config' && t('manageEvents.aiConfig')}
+                                {activeTab === 'incident_reports' && t('manageEvents.manageIncidentReports')}
                             </h2>
                         </div>
                     </div>
 
-                    {activeTab === 'events' && (
-                        <div className="flex items-center gap-3 text-xs font-medium text-slate-500 bg-slate-50 px-3 py-1.5 rounded-full border border-slate-100">
-                            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
-                            Live Events
-                        </div>
-                    )}
+                    <div className="flex items-center gap-3">
+                        {activeTab === 'events' && (
+                            <div className="flex items-center gap-3 text-xs font-medium text-slate-500 bg-slate-50 px-3 py-1.5 rounded-full border border-slate-100">
+                                <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                                Live Events
+                            </div>
+                        )}
+                        <LanguageSwitcher onChangeLanguage={(lang) => i18n.changeLanguage(lang)} />
+                    </div>
 
                     {activeTab === 'ai_config' && (
                         <button
@@ -439,7 +518,7 @@ export default function ManageEvents({ onClose }) {
                             className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 text-blue-600 rounded-full border border-blue-100 hover:bg-blue-100 transition-all text-xs font-bold"
                         >
                             <IoRefreshOutline size={14} className={activeTab === 'ai_config' ? "" : ""} />
-                            Làm mới cấu hình
+                            {t('manageEvents.refreshConfig')}
                         </button>
                     )}
                 </div>
@@ -501,7 +580,7 @@ export default function ManageEvents({ onClose }) {
                         <div className="flex-1 overflow-hidden flex relative bg-slate-50/50">
                             <div className={`
                                 flex-1 flex flex-col overflow-hidden transition-all duration-300 ease-in-out
-                                ${selectedEvent ? 'mr-[24rem]' : 'mr-0'} 
+                                ${selectedEvent ? 'mr-[28rem]' : 'mr-0'} 
                             `}>
                                 <div className="flex-1 overflow-y-auto p-6 scroll-smooth">
                                     {loading ? (
@@ -557,7 +636,7 @@ export default function ManageEvents({ onClose }) {
 
                             {/* Sidebar Detail */}
                             <div className={`
-                                w-[24rem] border-l border-slate-200 flex flex-col bg-white shadow-2xl z-20 
+                                w-[28rem] border-l border-slate-200 flex flex-col bg-white shadow-2xl z-20 
                                 absolute top-0 right-0 bottom-0 h-full
                                 transform transition-transform duration-300 ease-in-out
                                 ${selectedEvent ? 'translate-x-0' : 'translate-x-full'}
@@ -631,53 +710,88 @@ export default function ManageEvents({ onClose }) {
                                                             <label className="text-[10px] font-bold text-slate-400 capitalize tracking-widest block mb-3">
                                                                 {t('manageEvents.feedback.title')}
                                                             </label>
-                                                            <div className="grid grid-cols-2 gap-3">
-                                                                <button
-                                                                    onClick={async () => {
-                                                                        setDownloading(true);
-                                                                        const res = await updateEventStatus(selectedEvent.id, 'true');
-                                                                        if (res.success) {
-                                                                            setSelectedEvent(prev => ({ ...prev, status: 'true' }));
-                                                                        }
-                                                                        setDownloading(false);
-                                                                    }}
-                                                                    disabled={downloading}
-                                                                    className="flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm transition-all border-2 bg-white text-green-600 border-green-600 hover:bg-green-50"
-                                                                >
-                                                                    <IoCheckmarkCircleOutline size={18} />
-                                                                    {t('manageEvents.feedback.correct')}
-                                                                </button>
-                                                                <button
-                                                                    onClick={async () => {
-                                                                        setDownloading(true);
-                                                                        const res = await updateEventStatus(selectedEvent.id, 'fail');
-                                                                        if (res.success) {
-                                                                            setSelectedEvent(prev => ({ ...prev, status: 'fail' }));
-                                                                        }
-                                                                        setDownloading(false);
-                                                                    }}
-                                                                    disabled={downloading}
-                                                                    className="flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm transition-all border-2 bg-white text-red-600 border-red-600 hover:bg-red-50"
-                                                                >
-                                                                    <IoClose size={18} />
-                                                                    {t('manageEvents.feedback.incorrect')}
-                                                                </button>
-                                                            </div>
-                                                            <button
-                                                                onClick={async () => {
-                                                                    setDownloading(true);
-                                                                    const res = await updateEventStatus(selectedEvent.id, 'unclear');
-                                                                    if (res.success) {
-                                                                        setSelectedEvent(prev => ({ ...prev, status: 'unclear' }));
-                                                                    }
-                                                                    setDownloading(false);
-                                                                }}
-                                                                disabled={downloading}
-                                                                className="mt-3 w-full flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm transition-all border-2 bg-white text-orange-600 border-orange-600 hover:bg-orange-50"
-                                                            >
-                                                                <IoHelpCircleOutline size={18} />
-                                                                {t('manageEvents.feedback.unclear')}
-                                                            </button>
+                                                            {reasonStatus ? (
+                                                                <div className={`space-y-3 p-3 bg-slate-50 border ${reasonStatus === 'true' ? 'border-green-100' : 'border-red-100'} rounded-2xl`}>
+                                                                    <div className="flex flex-col gap-1">
+                                                                        <span className={`text-[10px] font-bold ${reasonStatus === 'true' ? 'text-green-500' : 'text-red-500'} uppercase tracking-wider text-left`}>
+                                                                            {t('manageEvents.feedback.incorrectReasonLabel') || 'Reason?'}
+                                                                        </span>
+                                                                        <textarea
+                                                                            autoFocus
+                                                                            rows={2}
+                                                                            value={reasonText}
+                                                                            onChange={(e) => setReasonText(e.target.value)}
+                                                                            placeholder={t('manageEvents.feedback.incorrectReasonPlaceholder') || 'Enter reason...'}
+                                                                            className={`w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 resize-none focus:outline-none focus:ring-2 ${reasonStatus === 'true' ? 'focus:ring-green-400/40 focus:border-green-400' : 'focus:ring-red-400/40 focus:border-red-400'}`}
+                                                                        />
+                                                                    </div>
+                                                                    <div className="flex gap-2">
+                                                                        <button
+                                                                            disabled={!reasonText.trim() || downloading}
+                                                                            onClick={async () => {
+                                                                                setDownloading(true);
+                                                                                const res = await updateEventStatus(selectedEvent.id, reasonStatus, reasonText.trim());
+                                                                                if (res.success) {
+                                                                                    setSelectedEvent(prev => ({ ...prev, status: reasonStatus }));
+                                                                                    setReasonStatus(null);
+                                                                                }
+                                                                                setDownloading(false);
+                                                                            }}
+                                                                            className={`flex-1 py-2 rounded-xl ${reasonStatus === 'true' ? 'bg-green-500 hover:bg-green-600' : 'bg-red-500 hover:bg-red-600'} text-white text-xs font-bold transition-colors disabled:opacity-40 disabled:cursor-not-allowed`}
+                                                                        >
+                                                                            {t('manageEvents.feedback.incorrectConfirm') || 'Confirm'}
+                                                                        </button>
+                                                                        <button
+                                                                            onClick={() => setReasonStatus(null)}
+                                                                            className="px-4 py-2 rounded-xl bg-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-300 transition-colors"
+                                                                        >
+                                                                            {t('manageEvents.feedback.incorrectCancel') || 'Cancel'}
+                                                                        </button>
+                                                                    </div>
+                                                                </div>
+                                                            ) : (
+                                                                <>
+                                                                    <div className="grid grid-cols-2 gap-3">
+                                                                        <button
+                                                                            onClick={async () => {
+                                                                                setReasonStatus('true');
+                                                                                setReasonText('');
+                                                                            }}
+                                                                            disabled={downloading}
+                                                                            className="flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm transition-all border-2 bg-white text-green-600 border-green-600 hover:bg-green-50"
+                                                                        >
+                                                                            <IoCheckmarkCircleOutline size={18} />
+                                                                            {t('manageEvents.feedback.correct')}
+                                                                        </button>
+                                                                        <button
+                                                                            onClick={() => {
+                                                                                setReasonStatus('fail');
+                                                                                setReasonText('');
+                                                                            }}
+                                                                            disabled={downloading}
+                                                                            className="flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm transition-all border-2 bg-white text-red-600 border-red-600 hover:bg-red-500 hover:text-white"
+                                                                        >
+                                                                            <IoClose size={18} />
+                                                                            {t('manageEvents.feedback.incorrect')}
+                                                                        </button>
+                                                                    </div>
+                                                                    <button
+                                                                        onClick={async () => {
+                                                                            setDownloading(true);
+                                                                            const res = await updateEventStatus(selectedEvent.id, 'unclear');
+                                                                            if (res.success) {
+                                                                                setSelectedEvent(prev => ({ ...prev, status: 'unclear' }));
+                                                                            }
+                                                                            setDownloading(false);
+                                                                        }}
+                                                                        disabled={downloading}
+                                                                        className="mt-3 w-full flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm transition-all border-2 bg-white text-orange-600 border-orange-600 hover:bg-orange-50"
+                                                                    >
+                                                                        <IoHelpCircleOutline size={18} />
+                                                                        {t('manageEvents.feedback.unclear')}
+                                                                    </button>
+                                                                </>
+                                                            )}
                                                         </div>
                                                     )}
 
@@ -693,10 +807,10 @@ export default function ManageEvents({ onClose }) {
                                                                 : 'bg-red-50 text-red-700 border-red-200'}
                                                         `}>
                                                             {selectedEvent.status === 'true' ? <IoCheckmarkCircleOutline size={18} /> : (selectedEvent.status === 'unclear' ? <IoHelpCircleOutline size={18} /> : <IoClose size={18} />)}
-                                                            {selectedEvent.status === 'true' 
-                                                                ? t('manageEvents.feedback.correct') 
-                                                                : (selectedEvent.status === 'unclear' 
-                                                                    ? t('manageEvents.feedback.unclear') 
+                                                            {selectedEvent.status === 'true'
+                                                                ? t('manageEvents.feedback.correct')
+                                                                : (selectedEvent.status === 'unclear'
+                                                                    ? t('manageEvents.feedback.unclear')
                                                                     : t('manageEvents.feedback.incorrect'))}
                                                         </div>
                                                     </div>
@@ -961,7 +1075,7 @@ export default function ManageEvents({ onClose }) {
                             )}
                         </div>
                     </div>
-                ) : (
+                ) : activeTab === 'ai_config' ? (
                     /* AI Config Content */
                     <div className="flex-1 overflow-hidden relative bg-slate-100 p-4">
                         <div className="w-full h-full bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden relative">
@@ -974,7 +1088,13 @@ export default function ManageEvents({ onClose }) {
                             />
                         </div>
                     </div>
-                )}
+                ) : activeTab === 'incident_reports' ? (
+                    /* Incident Reports Content */
+                    <IncidentReports userData={userData} />
+                ) : activeTab === 'user_management' ? (
+                    /* User Management Content */
+                    <UserManagement userData={userData} />
+                ) : null}
             </div>
 
             {/* Edit Camera Modal */}
@@ -1280,6 +1400,17 @@ export default function ManageEvents({ onClose }) {
                     </div>
                 </div>
             )}
+            
+            <ConfirmDialog
+                open={showLogoutConfirm}
+                title="Xác nhận"
+                description="Bạn chắc chắn muốn đăng xuất ?"
+                confirmLabel="Đăng xuất"
+                cancelLabel="Hủy"
+                onConfirm={() => logout(true)}
+                onCancel={() => setShowLogoutConfirm(false)}
+                variant="danger"
+            />
         </div>
     );
 }

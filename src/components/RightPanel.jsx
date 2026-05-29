@@ -51,7 +51,6 @@ export default function RightPanel({
   alerts = [],
   onAlertClick,
   viewCamera = null,
-  seenAlertIds = [],
   onAlertStatusUpdate,
 }) {
   const { t, i18n } = useTranslation("common");
@@ -60,15 +59,14 @@ export default function RightPanel({
   const [searchTerm, setSearchTerm] = useState("");
   const [editSubMode, setEditSubMode] = useState("camera");
 
-  // ===== INCORRECT REASON INPUT =====
-  // { alertId, reason }
-  const [incorrectInput, setIncorrectInput] = useState(null);
+  // ===== FEEDBACK REASON INPUT =====
+  // { alertId, status, reason }
+  const [feedbackInput, setFeedbackInput] = useState(null);
 
   // ===== ALERT FILTER (VIEW MODE) =====
   // values: all | smartphone | fire | intruder | crowb | unknown
   const [alertEventFilter, setAlertEventFilter] = useState("all");
 
-  const seenSet = useMemo(() => new Set(seenAlertIds || []), [seenAlertIds]);
 
   const getEventLabelKey = useCallback((code) => {
     if (!code) return "alerts.events.unknown";
@@ -298,7 +296,6 @@ export default function RightPanel({
       const eventText = t(eventKey);
 
       const imageUrl = alert.fullUrl || alert.thumbUrl || "";
-      const isSeen = seenSet.has(alert.id);
       const timeText = formatAlertTime(alert.created_unix);
 
       return {
@@ -306,13 +303,13 @@ export default function RightPanel({
         __eventCode: eventCode || "unknown",
         __eventText: eventText,
         __imageUrl: imageUrl,
-        __isSeen: isSeen,
+        __isSeen: false,
         __timeText: timeText,
       };
     });
     // NOTE: t() changes when language changes -> include i18n.language
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [alerts, seenSet, formatAlertTime, getEventLabelKey, i18n.language]);
+  }, [alerts, formatAlertTime, getEventLabelKey, i18n.language]);
 
   const alertCounts = useMemo(() => {
     const counts = {
@@ -407,14 +404,7 @@ export default function RightPanel({
             return (
               <div
                 key={alert.id}
-                className={`
-                  w-full text-left rounded-xl border
-                  flex flex-col overflow-hidden transition group
-                  ${isSeen
-                    ? "border-slate-200 bg-slate-50/90 opacity-80"
-                    : "border-red-100 bg-red-50/70"
-                  }
-                `}
+                className="w-full text-left rounded-xl border flex flex-col overflow-hidden transition group border-red-100 bg-red-50/70"
               >
                 <div
                   className="relative cursor-pointer"
@@ -435,7 +425,7 @@ export default function RightPanel({
                       </span>
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] font-mono text-slate-500">{alert.__timeText}</span>
-                        <span className={`w-1.5 h-1.5 rounded-full ${isSeen ? "bg-slate-300" : "bg-red-500"}`} />
+                        <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
                       </div>
                     </div>
                     <div className="text-[11px] text-slate-700 leading-snug">{alert.__eventText}</div>
@@ -447,7 +437,8 @@ export default function RightPanel({
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      onAlertStatusUpdate && onAlertStatusUpdate(alert.id, 'true');
+                      // Show reason input instead of immediately updating
+                      setFeedbackInput({ alertId: alert.id, status: 'true', reason: '' });
                     }}
                     className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg bg-green-50 text-green-600 hover:bg-green-100 transition-colors text-[10px] font-bold"
                     title={t("manageEvents.feedback.correct")}
@@ -459,7 +450,7 @@ export default function RightPanel({
                     onClick={(e) => {
                       e.stopPropagation();
                       // Show reason input instead of immediately updating
-                      setIncorrectInput({ alertId: alert.id, reason: '' });
+                      setFeedbackInput({ alertId: alert.id, status: 'fail', reason: '' });
                     }}
                     className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-colors text-[10px] font-bold"
                     title={t("manageEvents.feedback.incorrect")}
@@ -480,48 +471,48 @@ export default function RightPanel({
                   </button>
                 </div>
 
-                {/* INCORRECT REASON INPUT - hiện khi click Sai */}
-                {incorrectInput?.alertId === alert.id && (
+                {/* FEEDBACK REASON INPUT - hiện khi click Correct / Incorrect */}
+                {feedbackInput?.alertId === alert.id && (
                   <div
-                    className="px-2 pb-2 pt-1 bg-red-50/80 border-t border-red-100 space-y-1.5"
+                    className={`px-2 pb-2 pt-1 ${feedbackInput.status === 'true' ? 'bg-green-50/80 border-t border-green-100' : 'bg-red-50/80 border-t border-red-100'} space-y-1.5`}
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <p className="text-[10px] font-bold text-red-500 uppercase tracking-wide">
-                      {t("manageEvents.feedback.incorrectReasonLabel") || "Lý do sai ?"}
+                    <p className={`text-[10px] font-bold ${feedbackInput.status === 'true' ? 'text-green-500' : 'text-red-500'} uppercase tracking-wide`}>
+                      {t("manageEvents.feedback.incorrectReasonLabel") || "Lý do?"}
                     </p>
                     <textarea
                       autoFocus
                       rows={2}
-                      value={incorrectInput.reason}
+                      value={feedbackInput.reason}
                       onChange={(e) =>
-                        setIncorrectInput((prev) => ({ ...prev, reason: e.target.value }))
+                        setFeedbackInput((prev) => ({ ...prev, reason: e.target.value }))
                       }
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' && !e.shiftKey) {
                           e.preventDefault();
-                          if (incorrectInput.reason.trim()) {
-                            onAlertStatusUpdate && onAlertStatusUpdate(alert.id, 'fail', incorrectInput.reason.trim());
-                            setIncorrectInput(null);
+                          if (feedbackInput.reason.trim()) {
+                            onAlertStatusUpdate && onAlertStatusUpdate(alert.id, feedbackInput.status, feedbackInput.reason.trim());
+                            setFeedbackInput(null);
                           }
                         }
-                        if (e.key === 'Escape') setIncorrectInput(null);
+                        if (e.key === 'Escape') setFeedbackInput(null);
                       }}
                       placeholder={t("manageEvents.feedback.incorrectReasonPlaceholder") || "Nhập lý do... (Enter để xác nhận)"}
-                      className="w-full rounded-md border border-red-200 bg-white px-2 py-1.5 text-[10px] text-slate-700 resize-none focus:outline-none focus:ring-2 focus:ring-red-400/40 focus:border-red-400 placeholder:text-slate-300"
+                      className={`w-full rounded-md border ${feedbackInput.status === 'true' ? 'border-green-200 focus:ring-green-400/40 focus:border-green-400' : 'border-red-200 focus:ring-red-400/40 focus:border-red-400'} bg-white px-2 py-1.5 text-[10px] text-slate-700 resize-none focus:outline-none focus:ring-2 placeholder:text-slate-300`}
                     />
                     <div className="flex gap-1.5">
                       <button
-                        disabled={!incorrectInput.reason.trim()}
+                        disabled={!feedbackInput.reason.trim()}
                         onClick={() => {
-                          onAlertStatusUpdate && onAlertStatusUpdate(alert.id, 'fail', incorrectInput.reason.trim());
-                          setIncorrectInput(null);
+                          onAlertStatusUpdate && onAlertStatusUpdate(alert.id, feedbackInput.status, feedbackInput.reason.trim());
+                          setFeedbackInput(null);
                         }}
-                        className="flex-1 py-1.5 rounded-lg bg-red-500 text-white text-[10px] font-bold hover:bg-red-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        className={`flex-1 py-1.5 rounded-lg ${feedbackInput.status === 'true' ? 'bg-green-500 hover:bg-green-600' : 'bg-red-500 hover:bg-red-600'} text-white text-[10px] font-bold transition-colors disabled:opacity-40 disabled:cursor-not-allowed`}
                       >
                         {t("manageEvents.feedback.incorrectConfirm") || "Xác nhận"}
                       </button>
                       <button
-                        onClick={() => setIncorrectInput(null)}
+                        onClick={() => setFeedbackInput(null)}
                         className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-500 text-[10px] font-bold hover:bg-slate-200 transition-colors"
                       >
                         {t("manageEvents.feedback.incorrectCancel") || "Huỷ"}
@@ -846,7 +837,7 @@ export default function RightPanel({
       <div
         className={`
           absolute inset-y-0 right-0
-          h-full w-[24rem]
+          h-full w-[28rem]
           bg-white/95 backdrop-blur-sm
           shadow-2xl rounded-l-3xl
           border-l border-slate-200
@@ -912,7 +903,7 @@ export default function RightPanel({
           bg-slate-900 text-slate-50
           shadow-xl border border-slate-900/70
           transition-all
-          ${isOpen ? "right-[24rem]" : "right-0"}
+          ${isOpen ? "right-[28rem]" : "right-0"}
         `}
       >
         <span className="text-lg">{isOpen ? "›" : "‹"}</span>

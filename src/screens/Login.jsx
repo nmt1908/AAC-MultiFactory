@@ -1,17 +1,23 @@
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { FaUser, FaLock } from "react-icons/fa";
-import backgroundWithOutLogo from "../assets/images/backgroundWithOutLogo.png";
-import { useEmployeeAccess } from "../hooks/useEmployeeAccess";
 import { currentConfig } from "../config/factoryConfig";
-import { getBrowserFingerprint } from "../utils/fingerprint"; // Import utility lấy vân tay
+import { useEmployeeAccess } from "../hooks/useEmployeeAccess";
+import { getBrowserFingerprint } from "../utils/fingerprint";
+import backgroundWithOutLogo from "../assets/images/backgroundWithOutLogo.png";
 
+
+import { useNavigate, useLocation } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
 
 const LOGIN_API = currentConfig.factoryId === 'vg'
     ? "http://gmo021.cansportsvg.com/api/global-user/login"
     : `${currentConfig.apiBase}/ch-login-aac`;
 
-export default function Login({ onLoginSuccess }) {
+export default function Login() {
+    const { login } = useAuth();
+    const navigate = useNavigate();
+    const location = useLocation();
     const { t } = useTranslation("common");
     const { checkAccess } = useEmployeeAccess();
 
@@ -22,11 +28,10 @@ export default function Login({ onLoginSuccess }) {
     const [error, setError] = useState("");
     const [fingerprint, setFingerprint] = useState("");
 
-    // Lấy vân tay trình duyệt khi component mount
+    // Kiểm tra lý do bị đá (nếu có) từ App.jsx hoặc sessionStorage (bền vững qua F5)
     useEffect(() => {
         getBrowserFingerprint().then(uid => setFingerprint(uid));
 
-        // Kiểm tra lý do bị đá (nếu có) từ App.jsx hoặc sessionStorage (bền vững qua F5)
         const hash = window.location.hash;
         const storedReason = sessionStorage.getItem("loginErrorReason");
         const reason = hash.includes('reason=') ? hash.split('reason=')[1] : (storedReason || "");
@@ -96,8 +101,9 @@ export default function Login({ onLoginSuccess }) {
                 empno: data.empno || data.username,
                 username: data.username || loginUser,
                 token: data.session_token || "authenticated",
+                is_manager: data.is_manager || 0,
                 // Initial value from login response (might be overridden by checkAccess)
-                is_manager: data.is_manager || data.isDeptManager || 0,
+                role: data.role || (data.isDeptManager ? 'admin' : 'user'),
             };
 
             // Check employee access BEFORE storing session
@@ -106,7 +112,8 @@ export default function Login({ onLoginSuccess }) {
 
             // Update user data with latest manager status and tokens
             if (accessResult && accessResult.allow) {
-                userData.is_manager = accessResult.is_manager;
+                userData.role = accessResult.role || 'user';
+                userData.locations = accessResult.locations || [];
                 userData.token = accessResult.session_token || userData.token;
                 userData.refreshToken = accessResult.refresh_token; // Lưu mã refresh (7 ngày)
                 userData.fingerprint = fingerprint; 
@@ -129,7 +136,7 @@ export default function Login({ onLoginSuccess }) {
                 sessionStorage.removeItem("userData");
 
                 // Pass userData but mark as unauthorized (for other denial reasons)
-                onLoginSuccess?.(userData, false);
+                login(userData, false);
                 return;
             }
 
@@ -142,7 +149,9 @@ export default function Login({ onLoginSuccess }) {
                 sessionStorage.setItem("userData", JSON.stringify(userData));
             }
 
-            onLoginSuccess?.(userData, true);
+            login(userData, true);
+            const from = location.state?.from?.pathname || (userData.role === 'area_manager' ? '/manage' : '/home');
+            navigate(from, { replace: true });
         } catch (err) {
             console.error("Login error:", err);
             setError(err.message || t("login.errors.networkError"));

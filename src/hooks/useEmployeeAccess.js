@@ -14,7 +14,7 @@ export function useEmployeeAccess() {
      * @param {string} fingerprintHash - Mã định danh phần cứng
      */
     const checkAccess = async (empno, fingerprintHash) => {
-        if (!empno) return { allow: false, is_manager: 0 };
+        if (!empno) return { allow: false, role: 'user' };
 
         setLoading(true);
         setError(null);
@@ -39,7 +39,7 @@ export function useEmployeeAccess() {
         } catch (err) {
             console.error('Employee access check error:', err);
             setError(err.message);
-            return { allow: true, is_manager: 0 }; 
+            return { allow: true, role: 'user' }; 
         } finally {
             setLoading(false);
         }
@@ -110,7 +110,8 @@ export function useEmployeeAccess() {
                 console.log(`[Access] Allowed for ${empno}`);
                 return { 
                     allow: true, 
-                    is_manager: data.is_manager || 0,
+                    role: data.role || 'user',
+                    locations: data.locations || [],
                     session_token: data.session_token || null,
                     refresh_token: data.refresh_token || null // Trả về mã 7 ngày
                 };
