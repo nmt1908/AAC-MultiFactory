@@ -32,9 +32,9 @@ export default function Login() {
     useEffect(() => {
         getBrowserFingerprint().then(uid => setFingerprint(uid));
 
-        const hash = window.location.hash;
+        const query = new URLSearchParams(window.location.search);
         const storedReason = sessionStorage.getItem("loginErrorReason");
-        const reason = hash.includes('reason=') ? hash.split('reason=')[1] : (storedReason || "");
+        const reason = query.get('reason') || (window.location.hash.includes('reason=') ? window.location.hash.split('reason=')[1] : (storedReason || ""));
 
         if (reason === 'kicked' || reason === 'concurrent_login') {
             setError("Tài khoản của bạn vừa đăng nhập ở một thiết bị khác. Bạn đã bị đăng xuất để bảo mật.");

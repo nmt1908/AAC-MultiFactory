@@ -115,7 +115,7 @@ export const AuthProvider = ({ children }) => {
 
         if (reason) {
             sessionStorage.setItem("loginErrorReason", reason);
-            window.location.hash = `login?reason=${reason}`; // Will be handled by React Router now
+            window.location.href = `${import.meta.env.BASE_URL}login?reason=${reason}`;
         }
     };
 

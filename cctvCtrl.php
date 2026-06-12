@@ -839,10 +839,10 @@ class cctvCtrl extends Controller
         $lastActivity = $employee->last_activity ? Carbon::parse($employee->last_activity) : null;
         $isTimedOut = $lastActivity ? $lastActivity->diffInSeconds(now()) > 30 : true;
 
-        // 3. Concurrent Login Check TRÊN DẤU VÂN TAY (Fingerprint)
+        // 3. Concurrent Login Check TRÊN IP
         if ($employee->isOnline && !$isTimedOut) {
-          // Chỉ chặn nếu TRÌNH DUYỆT KHÁC (Fingerprint hash khác nhau và không phải NULL)
-          if ($employee->fingerprint_hash && $employee->fingerprint_hash !== $fingerprint) {
+          // Chỉ chặn nếu KHÁC IP (nghĩa là đang login ở 1 máy khác)
+          if ($employee->ip && $employee->ip !== $currentIp) {
             return response()->json([
               'allow' => false,
               'reason' => 'concurrent_login',
@@ -853,8 +853,14 @@ class cctvCtrl extends Controller
         }
 
         // 4. Cấp mã Phiên (Session) và Mã gia hạn (Refresh)
-        $sessionToken = Str::random(40);
-        $refreshToken = Str::random(60); // Mã gia hạn 7 ngày
+        // Nếu cùng IP và đang online thì tái sử dụng token để không kích tài khoản cũ ra
+        if ($employee->isOnline && !$isTimedOut && $employee->ip === $currentIp) {
+            $sessionToken = $employee->session_token ?: Str::random(40);
+            $refreshToken = $employee->refresh_token ?: Str::random(60);
+        } else {
+            $sessionToken = Str::random(40);
+            $refreshToken = Str::random(60); // Mã gia hạn 7 ngày
+        }
 
         $employee->isOnline = 1;
         $employee->ip = $currentIp;
@@ -1642,6 +1648,8 @@ class cctvCtrl extends Controller
   public function saveUser(Request $req)
   {
       $empno = $req->input('empno');
+      $name = $req->input('name');
+      $dept = $req->input('dept');
       $role = $req->input('role', 'user');
       $locations = $req->input('locations', []);
 
@@ -1668,6 +1676,8 @@ class cctvCtrl extends Controller
           $empno = $user->empno;
       }
       $user->role = $role;
+      if ($name) $user->name = $name;
+      if ($dept) $user->dept = $dept;
       $user->save();
 
       // Update locations
