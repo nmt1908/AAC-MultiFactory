@@ -424,6 +424,7 @@
                     <div class="radio-option" data-type="climb">Climb region</div>
                     <div class="radio-option" data-type="fire">Fire region</div>
                     <div class="radio-option" data-type="phone">Phone region</div>
+                    <div class="radio-option" data-type="off_hours">Off-hours region</div>
                 </div>
 
                 <div style="margin-top:6px; display:flex; flex-wrap:wrap; gap:6px;">
@@ -516,8 +517,8 @@
         let selectedCamera = null;
 
         // NOW: support regions.people
-        let regions = { people: [], climb: [], fire: [], phone: [] };
-        let closed = { people: false, climb: false, fire: false, phone: false };
+        let regions = { people: [], climb: [], fire: [], phone: [], off_hours: [] };
+        let closed = { people: false, climb: false, fire: false, phone: false, off_hours: false };
         let currentType = "people";
 
         function setStatus(text, type = "info") {
@@ -617,6 +618,7 @@
                         climb: regions.climb.length ? [{ id: "climb_zone_1", points: regions.climb }] : [],
                         fire: regions.fire.length ? [{ id: "fire_zone_1", points: regions.fire }] : [],
                         phone: regions.phone.length ? [{ id: "phone_zone_1", points: regions.phone }] : [],
+                        off_hours: regions.off_hours.length ? [{ id: "off_hours_zone_1", points: regions.off_hours }] : [],
                     },
                 }
             };
@@ -642,8 +644,8 @@
             const code = cameraSelect.value;
             selectedCamera = cameras.find((c) => c.code === code) || null;
 
-            regions = { people: [], climb: [], fire: [], phone: [] };
-            closed = { people: false, climb: false, fire: false, phone: false };
+            regions = { people: [], climb: [], fire: [], phone: [], off_hours: [] };
+            closed = { people: false, climb: false, fire: false, phone: false, off_hours: false };
             updateRegionsJson();
             drawAll();
 
@@ -731,6 +733,13 @@
                             y: Number(p.y),
                         }));
                         closed.phone = regions.phone.length >= 3;
+                    }
+                    if (reg.off_hours && reg.off_hours[0] && reg.off_hours[0].points) {
+                        regions.off_hours = reg.off_hours[0].points.map((p) => ({
+                            x: Number(p.x),
+                            y: Number(p.y),
+                        }));
+                        closed.off_hours = regions.off_hours.length >= 3;
                     }
                 } catch (err) {
                     console.warn("parse ai_config error", err);
@@ -873,6 +882,8 @@
             drawRegion(regions.fire, closed.fire, "rgba(239,68,68,0.30)", "rgba(185,28,28,0.95)");
             // Phone region (purple)
             drawRegion(regions.phone, closed.phone, "rgba(139,92,246,0.30)", "rgba(109,40,217,0.95)");
+            // Off-hours region (yellow)
+            drawRegion(regions.off_hours, closed.off_hours, "rgba(234,179,8,0.30)", "rgba(202,138,4,0.95)");
         }
 
         function drawRegion(points, isClosed, fillStyle, strokeStyle) {
