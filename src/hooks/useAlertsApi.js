@@ -11,7 +11,7 @@ const POLLING_INTERVAL = 5000; // 5 seconds
  * @param {Function} onPanelStateChange - callback khi cần thay đổi panel state
  * @returns {Object} { alerts, loading, error }
  */
-export function useAlertsApi(editMode, viewCamera, viewedAlert, onPanelStateChange) {
+export function useAlertsApi(role, editMode, viewCamera, viewedAlert, onPanelStateChange) {
     const [alerts, setAlerts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -22,7 +22,7 @@ export function useAlertsApi(editMode, viewCamera, viewedAlert, onPanelStateChan
     useEffect(() => {
         const fetchAlerts = async () => {
             try {
-                const res = await fetch(`${CCTV_API_BASE}/warning/recent`, {
+                const res = await fetch(`${CCTV_API_BASE}/warning/recent?role=${role || ''}`, {
                     method: 'GET',
                 });
 
@@ -106,7 +106,7 @@ export function useAlertsApi(editMode, viewCamera, viewedAlert, onPanelStateChan
 
         const intervalId = setInterval(fetchAlerts, POLLING_INTERVAL);
         return () => clearInterval(intervalId);
-    }, [editMode, viewCamera, viewedAlert, onPanelStateChange]);
+    }, [role, editMode, viewCamera, viewedAlert, onPanelStateChange]);
 
     return { alerts, loading, error };
 }

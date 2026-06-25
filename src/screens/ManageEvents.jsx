@@ -327,19 +327,9 @@ export default function ManageEvents() {
         if (!url) return;
         setDownloading(true);
         try {
-            const response = await fetch(url);
-            if (!response.ok) throw new Error('Network response was not ok');
-
-            const blob = await response.blob();
-            const blobUrl = window.URL.createObjectURL(blob);
-
-            const link = document.createElement('a');
-            link.href = blobUrl;
-            link.download = filename || `event_${Date.now()}.jpg`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            window.URL.revokeObjectURL(blobUrl);
+            // Because the image is on a different origin, fetch will be blocked by CORS without proper headers.
+            // Opening it in a new tab allows the browser to display/download it bypassing CORS.
+            window.open(url, '_blank');
         } catch (err) {
             console.error('Download failed:', err);
             alert(t('manageEvents.downloadFailed', 'Download failed. Please try again.'));
@@ -362,55 +352,57 @@ export default function ManageEvents() {
 
                 <nav className="flex-1 py-4 overflow-y-auto px-3 space-y-1">
                     {!isAreaManager && (
+                        <button
+                            onClick={() => {
+                                setActiveTab('events');
+                                setIsSidebarOpen(false);
+                            }}
+                            className={`
+                                w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all
+                                ${activeTab === 'events'
+                                    ? 'bg-slate-800 text-white shadow-inner ring-1 ring-white/10'
+                                    : 'hover:bg-slate-800/50 hover:text-white'}
+                            `}
+                        >
+                            <IoCalendarOutline size={20} />
+                            <span className="font-medium text-sm">{t('manageEvents.title')}</span>
+                        </button>
+                    )}
+
+                    {!isAreaManager && !['guard_cctv', 'guard_backgate'].includes(userData?.role) && (
                         <>
                             <button
-                        onClick={() => {
-                            setActiveTab('events');
-                            setIsSidebarOpen(false);
-                        }}
-                        className={`
-                            w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all
-                            ${activeTab === 'events'
-                                ? 'bg-slate-800 text-white shadow-inner ring-1 ring-white/10'
-                                : 'hover:bg-slate-800/50 hover:text-white'}
-                        `}
-                    >
-                        <IoCalendarOutline size={20} />
-                        <span className="font-medium text-sm">{t('manageEvents.title')}</span>
-                    </button>
+                                onClick={() => {
+                                    setActiveTab('cctv_list');
+                                    setIsSidebarOpen(false);
+                                }}
+                                className={`
+                                    w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all
+                                    ${activeTab === 'cctv_list'
+                                        ? 'bg-slate-800 text-white shadow-inner ring-1 ring-white/10'
+                                        : 'hover:bg-slate-800/50 hover:text-white'}
+                                `}
+                            >
+                                <IoVideocamOutline size={20} />
+                                <span className="font-medium text-sm">{t('manageEvents.cctvList')}</span>
+                            </button>
 
-                    <button
-                        onClick={() => {
-                            setActiveTab('cctv_list');
-                            setIsSidebarOpen(false);
-                        }}
-                        className={`
-                            w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all
-                            ${activeTab === 'cctv_list'
-                                ? 'bg-slate-800 text-white shadow-inner ring-1 ring-white/10'
-                                : 'hover:bg-slate-800/50 hover:text-white'}
-                        `}
-                    >
-                        <IoVideocamOutline size={20} />
-                        <span className="font-medium text-sm">{t('manageEvents.cctvList')}</span>
-                    </button>
-
-                    <button
-                        onClick={() => {
-                            setActiveTab('ai_config');
-                            setIsSidebarOpen(false);
-                            setAiConfigKey(Date.now()); // Force refresh khi vào tab
-                        }}
-                        className={`
-                            w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all
-                            ${activeTab === 'ai_config'
-                                ? 'bg-slate-800 text-white shadow-inner ring-1 ring-white/10'
-                                : 'hover:bg-slate-800/50 hover:text-white'}
-                        `}
-                    >
-                        <IoSettingsOutline size={20} />
-                        <span className="font-medium text-sm">{t('manageEvents.aiConfig')}</span>
-                    </button>
+                            <button
+                                onClick={() => {
+                                    setActiveTab('ai_config');
+                                    setIsSidebarOpen(false);
+                                    setAiConfigKey(Date.now()); // Force refresh khi vào tab
+                                }}
+                                className={`
+                                    w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all
+                                    ${activeTab === 'ai_config'
+                                        ? 'bg-slate-800 text-white shadow-inner ring-1 ring-white/10'
+                                        : 'hover:bg-slate-800/50 hover:text-white'}
+                                `}
+                            >
+                                <IoSettingsOutline size={20} />
+                                <span className="font-medium text-sm">{t('manageEvents.aiConfig')}</span>
+                            </button>
                         </>
                     )}
 

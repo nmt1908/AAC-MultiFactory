@@ -59,6 +59,7 @@ export function useManageEvents({ initialPage = 1, initialPerPage = 20, userData
                 per_page: pagination.perPage,
                 sort_by: 'created_at',
                 sort_order: 'desc',
+                role: userData?.role || '',
             };
 
             if (currentFilters.cameraCode) body.camera_code = currentFilters.cameraCode;

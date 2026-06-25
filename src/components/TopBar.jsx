@@ -26,7 +26,7 @@ function TopBar({ editMode, onToggleEditMode, onChangeLanguage, onManageClick, u
                     isCHManager;
 
     // Quyền chỉ vào màn hình manage
-    const canManage = isAdmin || userData?.role === 'area_manager';
+    const canManage = isAdmin || userData?.role === 'area_manager' || userData?.role === 'guard_cctv' || userData?.role === 'guard_backgate';
 
     return (
         <div className="absolute top-4 right-6 z-0 flex items-center gap-3">

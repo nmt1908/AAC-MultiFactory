@@ -464,10 +464,10 @@ class cctvCtrl extends Controller
    * Lấy layout camera trên map.
    * Gộp layout + thông tin camera (ip, location…) nếu cần.
    */
-  public function getCctvLayout()
+  public function getCctvLayout(Request $req)
   {
     // Lấy dữ liệu CCTV (giữ nguyên như cũ)
-    $rows = cctv_layoutMdl::from('cctv_layout_tbl as l')
+    $query = cctv_layoutMdl::from('cctv_layout_tbl as l')
       ->join('cctv_tbl as c', 'c.code', '=', 'l.camera_code')
       ->selectRaw('
             l.id,
@@ -484,18 +484,29 @@ class cctvCtrl extends Controller
             c.location as location_json,
             c.status
         ')
-      ->orderBy('l.camera_code')
-      ->get();
+      ->orderBy('l.camera_code');
+
+    $role = $req->input('role');
+    if ($role === 'guard_backgate') {
+      $allowedCams = WarningMdl::query()->getConnection()->table('role_cctv_tbl')->where('role_name', $role)->pluck('camera_code')->toArray();
+      $query->whereIn('l.camera_code', empty($allowedCams) ? ['NONE'] : $allowedCams);
+    }
+
+    $rows = $query->get();
 
 
-    $sensors = sensorMdl::select(
+    $sensorsQuery = sensorMdl::select(
       'device_id',
       'location',
       'x_percent',
       'y_percent',
       'sensor_type',
       'created_at'
-    )->get();
+    );
+
+
+
+    $sensors = $sensorsQuery->get();
 
     return [
       'ret_code' => 0,
@@ -779,6 +790,13 @@ class cctvCtrl extends Controller
       ->whereNull('status')
       ->orderBy('created_at', 'desc');
 
+    // optional: filter theo role
+    $role = $req->input('role');
+    if ($role === 'guard_backgate') {
+      $allowedCams = WarningMdl::query()->getConnection()->table('role_cctv_tbl')->where('role_name', $role)->pluck('camera_code')->toArray();
+      $query->whereIn('camera_code', empty($allowedCams) ? ['NONE'] : $allowedCams);
+    }
+
     // optional: filter theo camera_code
     if ($req->filled('camera_code')) {
       $query->where('camera_code', $req->input('camera_code'));
@@ -817,6 +835,81 @@ class cctvCtrl extends Controller
     }
   }
 
+  // public function checkEmployeeStatus(Request $req)
+  // {
+  //   try {
+  //     $this->cleanupStaleSessions(); // Dọn dẹp các phiên cũ trước khi check
+  //     $empno = $req->input('empno');
+  //     $currentIp = $req->ip();
+  //     // 1. Tìm nhân viên (Logic tìm flexible)
+  //     $employee = employeeStatusMdl::where('empno', $empno)->first();
+
+  //     // Nếu không tìm thấy, thử thêm/bớt số 0 ở đầu
+  //     if (!$employee && substr($empno, 0, 1) === '0') {
+  //       $employee = employeeStatusMdl::where('empno', ltrim($empno, '0'))->first();
+  //     } else if (!$employee && substr($empno, 0, 1) !== '0') {
+  //       $employee = employeeStatusMdl::where('empno', '0' . $empno)->first();
+  //     }
+  //     if ($employee) {
+  //       $fingerprint = $req->input('fingerprint_hash');
+
+  //       // 2. Timeout Check (30 giây Siêu nhanh)
+  //       $lastActivity = $employee->last_activity ? Carbon::parse($employee->last_activity) : null;
+  //       $isTimedOut = $lastActivity ? $lastActivity->diffInSeconds(now()) > 30 : true;
+
+  //       // 3. Concurrent Login Check TRÊN DẤU VÂN TAY (Fingerprint)
+  //       if ($employee->isOnline && !$isTimedOut) {
+  //         // Chỉ chặn nếu TRÌNH DUYỆT KHÁC (Fingerprint hash khác nhau và không phải NULL)
+  //         if ($employee->fingerprint_hash && $employee->fingerprint_hash !== $fingerprint) {
+  //           return response()->json([
+  //             'allow' => false,
+  //             'reason' => 'concurrent_login',
+  //             'detected_ip' => $employee->ip ?? 'Unknown',
+  //             'role' => 'user'
+  //           ]);
+  //         }
+  //       }
+
+  //       // 4. Cấp mã Phiên (Session) và Mã gia hạn (Refresh)
+  //       $sessionToken = Str::random(40);
+  //       $refreshToken = Str::random(60); // Mã gia hạn 7 ngày
+
+  //       $employee->isOnline = 1;
+  //       $employee->ip = $currentIp;
+  //       $employee->session_token = $sessionToken;
+  //       $employee->refresh_token = $refreshToken; // Lưu vào DB
+  //       $employee->fingerprint_hash = $fingerprint; // Lưu vân tay máy tính
+  //       $employee->last_activity = now();
+  //       $employee->save();
+
+  //       // Lấy danh sách khu vực quản lý nếu là area_manager
+  //       $locations = [];
+  //       if (isset($employee->role) && $employee->role === 'area_manager') {
+  //           $connName = $employee->getConnectionName();
+  //           $locations = \DB::connection($connName)->table('employee_areas')->where('empno', $employee->empno)->pluck('location')->toArray();
+  //       }
+
+  //       return response()->json([
+  //         'allow' => true,
+  //         'session_token' => $sessionToken,
+  //         'refresh_token' => $refreshToken, // Trả về cho React lưu 7 ngày
+  //         'role' => $employee->role ?? 'user',
+  //         'role' => $employee->role ?? 'user',
+  //         'locations' => $locations
+  //       ]);
+  //     }
+  //     return response()->json([
+  //       'allow' => false,
+  //       'role' => 'user'
+  //     ]);
+  //   } catch (\Exception $e) {
+  //     return response()->json([
+  //       'allow' => false,
+  //       'reason' => 'server_error',
+  //       'message' => $e->getMessage()
+  //     ], 200);
+  //   }
+  // }
   public function checkEmployeeStatus(Request $req)
   {
     try {
@@ -833,8 +926,6 @@ class cctvCtrl extends Controller
         $employee = employeeStatusMdl::where('empno', '0' . $empno)->first();
       }
       if ($employee) {
-        $fingerprint = $req->input('fingerprint_hash');
-
         // 2. Timeout Check (30 giây Siêu nhanh)
         $lastActivity = $employee->last_activity ? Carbon::parse($employee->last_activity) : null;
         $isTimedOut = $lastActivity ? $lastActivity->diffInSeconds(now()) > 30 : true;
@@ -866,7 +957,6 @@ class cctvCtrl extends Controller
         $employee->ip = $currentIp;
         $employee->session_token = $sessionToken;
         $employee->refresh_token = $refreshToken; // Lưu vào DB
-        $employee->fingerprint_hash = $fingerprint; // Lưu vân tay máy tính
         $employee->last_activity = now();
         $employee->save();
 
@@ -913,16 +1003,10 @@ class cctvCtrl extends Controller
 
     if ($employee) {
       $token = $req->input('session_token');
-      $fingerprint = $req->input('fingerprint_hash');
 
       // KIỂM TRA: Nếu mã phiên (session_token) khớp 100%
       // Chúng ta sẽ cho phép và cập nhật luôn vân tay mới (để hỗ trợ đa tab trên Brave/Chromium)
       if ($employee->isOnline == 1 && $employee->session_token === $token) {
-
-        // Cập nhật vân tay mới nếu có thay đổi (tự chữa lành lỗi đa tab)
-        if ($employee->fingerprint_hash !== $fingerprint) {
-          $employee->fingerprint_hash = $fingerprint;
-        }
 
         $employee->last_activity = now();
         $employee->save();
@@ -945,7 +1029,6 @@ class cctvCtrl extends Controller
   {
     $empno = $req->input('empno');
     $refreshToken = $req->input('refresh_token');
-    $fingerprint = $req->input('fingerprint_hash');
 
     // Tìm nhân viên (Chỉ dựa trên empno và refresh_token để vượt qua bộ lọc của Brave/Chromium)
     $employee = employeeStatusMdl::where('empno', $empno)
@@ -975,10 +1058,6 @@ class cctvCtrl extends Controller
       $isRecentlyActive = $lastActivity ? $lastActivity->diffInMinutes(now()) < 5 : false;
 
       if (($employee->isOnline == 1 || $isRecentlyActive) && $employee->session_token) {
-        // Cập nhật lại vân tay đề phòng trình duyệt đổi mã
-        if ($employee->fingerprint_hash !== $fingerprint) {
-          $employee->fingerprint_hash = $fingerprint;
-        }
         $employee->isOnline = 1;
         $employee->last_activity = now();
         $employee->save();
@@ -1033,6 +1112,14 @@ class cctvCtrl extends Controller
     $perPage = min(100, max(1, (int) $req->input('per_page', 20)));
     // ===== BASE QUERY (Camera & Date filters only) =====
     $baseQuery = WarningMdl::query();
+
+    // Filter theo role
+    $role = $req->input('role');
+    if ($role === 'guard_backgate') {
+      $allowedCams = WarningMdl::query()->getConnection()->table('role_cctv_tbl')->where('role_name', $role)->pluck('camera_code')->toArray();
+      $baseQuery->whereIn('camera_code', empty($allowedCams) ? ['NONE'] : $allowedCams);
+    }
+
     // 1. Filter by camera_code
     if ($req->filled('camera_code')) {
       $baseQuery->where('camera_code', 'like', '%' . $req->input('camera_code') . '%');
@@ -1333,6 +1420,8 @@ class cctvCtrl extends Controller
           ];
       }
 
+      $oldGuardConfirm = $event->field_guard_confirm;
+
       $event->status = $status;
 
       // Lưu lý do khi đánh dấu sai
@@ -1352,6 +1441,114 @@ class cctvCtrl extends Controller
       }
 
       $event->save();
+      $connName = $event->getConnectionName();
+
+      // Ghi log vào incident_history_tbl
+      $changes = [
+          'status' => ['old' => $event->getOriginal('status'), 'new' => $status],
+      ];
+      if (empty($oldGuardConfirm) && !empty($event->field_guard_confirm)) {
+          $changes['field_guard_confirm'] = ['old' => $oldGuardConfirm, 'new' => $event->field_guard_confirm];
+      }
+
+      \DB::connection($connName)->table('incident_history_tbl')->insert([
+          'incident_id' => $event->id,
+          'action_by'   => $empno ?: 'System',
+          'action_type' => 'status_change',
+          'details'     => json_encode($changes, JSON_UNESCAPED_UNICODE),
+          'created_at'  => \Carbon\Carbon::now()
+      ]);
+
+      // EMAIL TRIGGER NẾU VỪA ĐƯỢC BẢO VỆ XÁC NHẬN
+      if (empty($oldGuardConfirm) && !empty($event->field_guard_confirm)) {
+          $camera = \DB::connection($connName)->table('cctv_tbl')->where('code', $event->camera_code)->first();
+          $camLoc = $camera ? $camera->location : '';
+          
+          $areaManagers = [];
+          if ($camLoc) {
+              $allAreas = \DB::connection($connName)->table('employee_areas')->get();
+              foreach ($allAreas as $area) {
+                  $areaLocName = $area->location;
+                  $decoded = json_decode($area->location, true);
+                  if (json_last_error() === JSON_ERROR_NONE && isset($decoded['vi'])) {
+                      $areaLocName = $decoded['vi'];
+                  }
+                  if (stripos($camLoc, $areaLocName) !== false) {
+                      $areaManagers[] = $area->empno;
+                  }
+              }
+          }
+          $areaManagers = array_unique($areaManagers);
+
+          if (!empty($areaManagers)) {
+              $displayLoc = $camLoc;
+              $camLocDecoded = json_decode($camLoc, true);
+              if (json_last_error() === JSON_ERROR_NONE && isset($camLocDecoded['vi'])) {
+                  $displayLoc = $camLocDecoded['vi'];
+              }
+
+              $msgBody = "<b>Sự kiện CCTV mới cần xử lý</b><br><br>"
+                       . "<b>- Mã đơn:</b> #" . $event->id . "<br>"
+                       . "<b>- Camera:</b> " . $event->camera_code . " (" . $displayLoc . ")<br>"
+                       . "<b>- Thời gian vi phạm:</b> " . \Carbon\Carbon::now()->format('Y-m-d H:i:s') . "<br>"
+                       . "<b>- Loại vi phạm:</b> Bất thường an ninh<br><br>"
+                       . "Vui lòng đăng nhập hệ thống để xem chi tiết và xử lý.<br>"
+                       . "<b>Đường dẫn (Link):</b> <a href='https://gmo021.cansportsvg.com/ps/aac/'>https://gmo021.cansportsvg.com/ps/aac/</a>";
+
+              foreach ($areaManagers as $mgrEmpno) {
+                  $managerUser = \App\globalUserMdl::where('empno', $mgrEmpno)->first();
+                  
+                  if (!$managerUser && strlen($mgrEmpno) == 5) {
+                      $managerUser = \App\globalUserMdl::where('empno', '0' . $mgrEmpno)->first();
+                  }
+                  if (!$managerUser) {
+                      $managerUser = \App\globalUserMdl::where('group_empno', $mgrEmpno)->first();
+                  }
+                  if (!$managerUser && strlen($mgrEmpno) == 5) {
+                      $managerUser = \App\globalUserMdl::where('group_empno', '0' . $mgrEmpno)->first();
+                  }
+
+                  if ($managerUser && !empty($managerUser->email)) {
+                      $insertData = [
+                          'target' => $managerUser->email,
+                          'msg_type' => 's',
+                          'msg_subject' => '[CCTV] Có sự kiện mới cần xử lý',
+                          'msg_body' => $msgBody,
+                          'msg_method' => 'email',
+                          'msg_url' => null,
+                          'mail_template' => null,
+                          'mail_data' => null
+                      ];
+                      \App\msgCenterMsgDataTbl::insert($insertData);
+                  } else {
+                      // Log missing email
+                      \DB::connection($connName)->table('incident_history_tbl')->insert([
+                          'incident_id' => $event->id,
+                          'action_by'   => 'System',
+                          'action_type' => 'email_failed',
+                          'details'     => json_encode(['to' => $mgrEmpno, 'reason' => 'User has no email configured in globalUserMdl'], JSON_UNESCAPED_UNICODE),
+                          'created_at'  => \Carbon\Carbon::now()
+                      ]);
+                  }
+              }
+
+              \DB::connection($connName)->table('incident_history_tbl')->insert([
+                  'incident_id' => $event->id,
+                  'action_by'   => 'System',
+                  'action_type' => 'email_sent',
+                  'details'     => json_encode(['to' => $areaManagers, 'message' => 'Email notification added to queue'], JSON_UNESCAPED_UNICODE),
+                  'created_at'  => \Carbon\Carbon::now()
+              ]);
+          } else {
+              \DB::connection($connName)->table('incident_history_tbl')->insert([
+                  'incident_id' => $event->id,
+                  'action_by'   => 'System',
+                  'action_type' => 'email_failed',
+                  'details'     => json_encode(['message' => 'No Area Managers found for location: ' . $camLoc], JSON_UNESCAPED_UNICODE),
+                  'created_at'  => \Carbon\Carbon::now()
+              ]);
+          }
+      }
 
       return [
           'ret_code' => 0,
@@ -1443,22 +1640,35 @@ class cctvCtrl extends Controller
               $locations = \DB::connection($connName)->table('employee_areas')->where('empno', $employee->empno)->pluck('location')->toArray();
               
               if (!empty($locations)) {
-                  $query->where(function($q) use ($locations) {
+                  // Optimization: Pre-fetch matching cameras from cctv_tbl instead of heavy LIKE conditions on the main query
+                  $allCctvs = \DB::connection($connName)->table('cctv_tbl')->select('code', 'location')->get();
+                  $matchedCams = [];
+                  foreach ($allCctvs as $cctv) {
                       foreach ($locations as $loc) {
-                          // Extract the Vietnamese name if it's JSON, otherwise use the string itself
                           $locName = $loc;
                           $decoded = json_decode($loc, true);
                           if (json_last_error() === JSON_ERROR_NONE && isset($decoded['vi'])) {
                               $locName = $decoded['vi'];
                           }
-                          // Match robustly (ignores JSON formatting or exact casing in MySQL)
-                          $q->orWhere('cctv_tbl.location', 'LIKE', '%' . $locName . '%');
+                          if (stripos($cctv->location, $locName) !== false) {
+                              $matchedCams[] = $cctv->code;
+                              break;
+                          }
                       }
-                  });
+                  }
+                  
+                  if (empty($matchedCams)) {
+                      $query->where('warning_tbl.camera_code', 'NO_MATCH_IMPOSSIBLE_VALUE');
+                  } else {
+                      $query->whereIn('warning_tbl.camera_code', $matchedCams);
+                  }
               } else {
                   // If area_manager but no locations assigned, return nothing
-                  $query->where('cctv_tbl.location', 'NO_MATCH_IMPOSSIBLE_VALUE');
+                  $query->where('warning_tbl.camera_code', 'NO_MATCH_IMPOSSIBLE_VALUE');
               }
+          } else if ($employee && isset($employee->role) && $employee->role === 'guard_backgate') {
+              $allowedCams = WarningMdl::query()->getConnection()->table('role_cctv_tbl')->where('role_name', $employee->role)->pluck('camera_code')->toArray();
+              $query->whereIn('warning_tbl.camera_code', empty($allowedCams) ? ['NONE'] : $allowedCams);
           }
       }
 
@@ -1470,19 +1680,19 @@ class cctvCtrl extends Controller
           $query->whereDate('warning_tbl.created_at', $req->input('date'));
       }
 
-      // Clone query to calculate counts before applying 'type' filter
+      // Clone query to calculate counts and total in ONE fast aggregate query
       $countQuery = clone $query;
       
-      // Calculate counts for 'smartphone' and 'security'
-      $smartphoneCount = (clone $countQuery)->where('warning_tbl.event_code', 'smartphone')->count();
-      $securityCount = (clone $countQuery)->where(function($q) {
-          $q->where('warning_tbl.event_code', '!=', 'smartphone')
-            ->orWhereNull('warning_tbl.event_code');
-      })->count();
+      $countsResult = $countQuery->select(
+          \DB::raw('COUNT(*) as total_count'),
+          \DB::raw("SUM(CASE WHEN warning_tbl.event_code = 'smartphone' THEN 1 ELSE 0 END) as smartphone_count"),
+          \DB::raw("SUM(CASE WHEN warning_tbl.event_code != 'smartphone' OR warning_tbl.event_code IS NULL THEN 1 ELSE 0 END) as security_count")
+      )->first();
 
+      $total = (int) ($countsResult->total_count ?? 0);
       $counts = [
-          'security' => $securityCount,
-          'smartphone' => $smartphoneCount
+          'security' => (int) ($countsResult->security_count ?? 0),
+          'smartphone' => (int) ($countsResult->smartphone_count ?? 0)
       ];
 
       // Apply type filter to the main query
@@ -1490,20 +1700,59 @@ class cctvCtrl extends Controller
           $type = $req->input('type');
           if ($type === 'smartphone') {
               $query->where('warning_tbl.event_code', 'smartphone');
+              $total = $counts['smartphone'];
           } else if ($type === 'security') {
               $query->where(function($q) {
                   $q->where('warning_tbl.event_code', '!=', 'smartphone')
                     ->orWhereNull('warning_tbl.event_code');
               });
+              $total = $counts['security'];
           }
       }
-
-      $total = $query->count();
 
       $rows = $query->orderBy('warning_tbl.created_at', 'desc')
                     ->skip(($page - 1) * $perPage)
                     ->take($perPage)
                     ->get();
+
+      // Retrieve names for verifier and field_guard_confirm
+      $empnos = [];
+      foreach ($rows as $row) {
+          if ($row->verifier) $empnos[] = $row->verifier;
+          if ($row->field_guard_confirm) $empnos[] = $row->field_guard_confirm;
+      }
+      $empnos = array_unique($empnos);
+      $names = [];
+      if (!empty($empnos)) {
+          $searchEmpnos = [];
+          foreach ($empnos as $e) {
+              $searchEmpnos[] = $e;
+              if (strlen($e) == 5) $searchEmpnos[] = '0' . $e;
+          }
+          $users = \App\eDMCHRMMdl::whereIn('EMPNO', $searchEmpnos)
+              ->select('EMPNO', 'NAME_S', 'DEPT_NO')
+              ->get();
+          foreach ($users as $u) {
+              $names[$u->EMPNO] = [
+                  'name' => $u->NAME_S,
+                  'dept' => $u->DEPT_NO
+              ];
+              if (strlen($u->EMPNO) == 6 && substr($u->EMPNO, 0, 1) === '0') {
+                  $names[substr($u->EMPNO, 1)] = $names[$u->EMPNO];
+              }
+          }
+      }
+
+      foreach ($rows as $row) {
+          if ($row->verifier) {
+              $row->verifier_name = $names[$row->verifier]['name'] ?? $row->verifier;
+              $row->verifier_dept = $names[$row->verifier]['dept'] ?? '';
+          }
+          if ($row->field_guard_confirm) {
+              $row->field_guard_confirm_name = $names[$row->field_guard_confirm]['name'] ?? $row->field_guard_confirm;
+              $row->field_guard_confirm_dept = $names[$row->field_guard_confirm]['dept'] ?? '';
+          }
+      }
 
       $totalPages = (int) ceil($total / $perPage);
 
@@ -1537,6 +1786,8 @@ class cctvCtrl extends Controller
           return response()->json(['ret_code' => -1, 'msg' => 'Event not found']);
       }
 
+      $actionBy = $req->input('action_by', 'Unknown');
+
       // Fields from the Excel file
       $fields = [
           'field_guard_confirm',
@@ -1551,18 +1802,192 @@ class cctvCtrl extends Controller
           'incident_notes'
       ];
 
+      $changes = [];
       foreach ($fields as $field) {
           if ($req->has($field)) {
-              $event->$field = $req->input($field);
+              $oldVal = $event->$field;
+              $newVal = $req->input($field);
+              if ($oldVal != $newVal) {
+                  $changes[$field] = ['old' => $oldVal, 'new' => $newVal];
+                  $event->$field = $newVal;
+              }
           }
       }
 
       $event->save();
+      $connName = $event->getConnectionName();
+
+      if (!empty($changes)) {
+          \DB::connection($connName)->table('incident_history_tbl')->insert([
+              'incident_id' => $event->id,
+              'action_by'   => $actionBy,
+              'action_type' => 'update',
+              'details'     => json_encode($changes, JSON_UNESCAPED_UNICODE),
+              'created_at'  => \Carbon\Carbon::now()
+          ]);
+
+          // Email Trigger Check
+          if (isset($changes['field_guard_confirm']) && empty($changes['field_guard_confirm']['old']) && !empty($changes['field_guard_confirm']['new'])) {
+              
+              // 1. Lấy thông tin camera
+              $camera = \DB::connection($connName)->table('cctv_tbl')->where('code', $event->camera_code)->first();
+              $camLoc = $camera ? $camera->location : '';
+
+              // 2. Tìm Area Manager quản lý khu vực này
+              $areaManagers = [];
+              if ($camLoc) {
+                  $allAreas = \DB::connection($connName)->table('employee_areas')->get();
+                  foreach ($allAreas as $area) {
+                      $areaLocName = $area->location;
+                      $decoded = json_decode($area->location, true);
+                      if (json_last_error() === JSON_ERROR_NONE && isset($decoded['vi'])) {
+                          $areaLocName = $decoded['vi'];
+                      }
+                      if (stripos($camLoc, $areaLocName) !== false) {
+                          $areaManagers[] = $area->empno;
+                      }
+                  }
+              }
+              $areaManagers = array_unique($areaManagers);
+
+              if (!empty($areaManagers)) {
+                  $displayLoc = $camLoc;
+                  $camLocDecoded = json_decode($camLoc, true);
+                  if (json_last_error() === JSON_ERROR_NONE && isset($camLocDecoded['vi'])) {
+                      $displayLoc = $camLocDecoded['vi'];
+                  }
+                  
+                  $msgBody = "<b>Sự kiện CCTV mới cần xử lý</b><br><br>"
+                           . "<b>- Mã đơn:</b> #" . $event->id . "<br>"
+                           . "<b>- Camera:</b> " . $event->camera_code . " (" . $displayLoc . ")<br>"
+                           . "<b>- Thời gian vi phạm:</b> " . \Carbon\Carbon::now()->format('Y-m-d H:i:s') . "<br>"
+                           . "<b>- Loại vi phạm:</b> Bất thường an ninh<br><br>"
+                           . "Vui lòng đăng nhập hệ thống để xem chi tiết và xử lý.<br>"
+                           . "<b>Đường dẫn (Link):</b> <a href='https://gmo021.cansportsvg.com/ps/aac/'>https://gmo021.cansportsvg.com/ps/aac/</a>";
+
+                  foreach ($areaManagers as $empno) {
+                      // Truy xuất thông tin user để lấy email
+                      $managerUser = \App\globalUserMdl::where('empno', $empno)->first();
+                      
+                      // Trường hợp mã 5 số, thử thêm số 0 ở đầu
+                      if (!$managerUser && strlen($empno) == 5) {
+                          $managerUser = \App\globalUserMdl::where('empno', '0' . $empno)->first();
+                      }
+                      
+                      // Nếu vẫn không thấy, thử tìm bằng group_empno
+                      if (!$managerUser) {
+                          $managerUser = \App\globalUserMdl::where('group_empno', $empno)->first();
+                      }
+                      if (!$managerUser && strlen($empno) == 5) {
+                          $managerUser = \App\globalUserMdl::where('group_empno', '0' . $empno)->first();
+                      }
+
+                      // Nếu có email thì mới gửi
+                      if ($managerUser && !empty($managerUser->email)) {
+                          $insertData = [
+                              'target' => $managerUser->email,
+                              'msg_type' => 's',
+                              'msg_subject' => '[CCTV] Có sự kiện mới cần xử lý',
+                              'msg_body' => $msgBody,
+                              'msg_method' => 'email',
+                              'msg_url' => null,
+                              'mail_template' => null,
+                              'mail_data' => null
+                          ];
+                          \App\msgCenterMsgDataTbl::insert($insertData);
+                      } else {
+                          // Log missing email
+                          \DB::connection($connName)->table('incident_history_tbl')->insert([
+                              'incident_id' => $event->id,
+                              'action_by'   => 'System',
+                              'action_type' => 'email_failed',
+                              'details'     => json_encode(['to' => $empno, 'reason' => 'Manager has no email configured'], JSON_UNESCAPED_UNICODE),
+                              'created_at'  => \Carbon\Carbon::now()
+                          ]);
+                      }
+                  }
+
+                  \Log::info("Sent CCTV notification to Area Managers: " . implode(',', $areaManagers));
+
+                  \DB::connection($connName)->table('incident_history_tbl')->insert([
+                      'incident_id' => $event->id,
+                      'action_by'   => 'System',
+                      'action_type' => 'email_sent',
+                      'details'     => json_encode(['to' => $areaManagers, 'message' => 'Email notification added to queue'], JSON_UNESCAPED_UNICODE),
+                      'created_at'  => \Carbon\Carbon::now()
+                  ]);
+              } else {
+                  \DB::connection($connName)->table('incident_history_tbl')->insert([
+                      'incident_id' => $event->id,
+                      'action_by'   => 'System',
+                      'action_type' => 'email_failed',
+                      'details'     => json_encode(['message' => 'No Area Managers found for location: ' . $camLoc], JSON_UNESCAPED_UNICODE),
+                      'created_at'  => \Carbon\Carbon::now()
+                  ]);
+              }
+          }
+      }
 
       return response()->json([
           'ret_code' => 0,
           'msg'      => 'Incident explanation updated successfully',
           'data'     => $event
+      ]);
+  }
+
+  public function getIncidentHistory(Request $req)
+  {
+      $incidentId = $req->input('incident_id');
+      if (!$incidentId) {
+          return response()->json(['ret_code' => -1, 'msg' => 'incident_id is required']);
+      }
+
+      $connName = (new \App\WarningMdl)->getConnectionName();
+      $history = \DB::connection($connName)->table('incident_history_tbl')
+          ->where('incident_id', $incidentId)
+          ->orderBy('created_at', 'desc')
+          ->get();
+
+      // Fetch names for action_by
+      $empnos = [];
+      foreach ($history as $h) {
+          if ($h->action_by && $h->action_by !== 'System' && $h->action_by !== 'Unknown') {
+              $empnos[] = $h->action_by;
+          }
+      }
+      $empnos = array_unique($empnos);
+      $names = [];
+      if (!empty($empnos)) {
+          $searchEmpnos = [];
+          foreach ($empnos as $e) {
+              $searchEmpnos[] = $e;
+              if (strlen($e) == 5) $searchEmpnos[] = '0' . $e;
+          }
+          $users = \App\eDMCHRMMdl::whereIn('EMPNO', $searchEmpnos)
+              ->select('EMPNO', 'NAME_S', 'DEPT_NO')
+              ->get();
+          foreach ($users as $u) {
+              $names[$u->EMPNO] = [
+                  'name' => $u->NAME_S,
+                  'dept' => $u->DEPT_NO
+              ];
+              if (strlen($u->EMPNO) == 6 && substr($u->EMPNO, 0, 1) === '0') {
+                  $names[substr($u->EMPNO, 1)] = $names[$u->EMPNO];
+              }
+          }
+      }
+
+      foreach ($history as $h) {
+          if ($h->action_by && $h->action_by !== 'System' && $h->action_by !== 'Unknown') {
+              $h->action_by_name = $names[$h->action_by]['name'] ?? $h->action_by;
+          } else {
+              $h->action_by_name = $h->action_by;
+          }
+      }
+
+      return response()->json([
+          'ret_code' => 0,
+          'data' => $history
       ]);
   }
 
@@ -1632,11 +2057,36 @@ class cctvCtrl extends Controller
       }
 
       // Lấy danh sách location thực tế từ cctv_tbl
-      $availableLocations = \App\cctvMdl::select('location')
+      $rawLocations = \App\cctvMdl::select('location')
           ->whereNotNull('location')
           ->where('location', '!=', '')
-          ->distinct()
           ->pluck('location');
+          
+      $normalizedLocations = [];
+      $seenViNames = [];
+      
+      foreach ($rawLocations as $loc) {
+          $decoded = json_decode($loc, true);
+          if (json_last_error() === JSON_ERROR_NONE && isset($decoded['vi'])) {
+              $viName = trim($decoded['vi']);
+              if (!in_array($viName, $seenViNames)) {
+                  $seenViNames[] = $viName;
+                  $normalizedLocations[] = json_encode([
+                      'vi' => $viName,
+                      'en' => isset($decoded['en']) ? trim($decoded['en']) : $viName,
+                      'cn' => isset($decoded['cn']) ? trim($decoded['cn']) : $viName
+                  ], JSON_UNESCAPED_UNICODE);
+              }
+          } else {
+              $trimLoc = trim($loc);
+              if (!in_array($trimLoc, $seenViNames) && $trimLoc !== '') {
+                  $seenViNames[] = $trimLoc;
+                  $normalizedLocations[] = $trimLoc;
+              }
+          }
+      }
+
+      $availableLocations = $normalizedLocations;
 
       return response()->json([
           'ret_code' => 0,
@@ -1676,8 +2126,6 @@ class cctvCtrl extends Controller
           $empno = $user->empno;
       }
       $user->role = $role;
-      if ($name) $user->name = $name;
-      if ($dept) $user->dept = $dept;
       $user->save();
 
       // Update locations
@@ -1718,6 +2166,56 @@ class cctvCtrl extends Controller
       return response()->json([
           'ret_code' => 0,
           'msg' => 'Đã xóa người dùng'
+      ]);
+  }
+
+  public function getRoleCameras(Request $req)
+  {
+      $roleName = $req->input('role_name');
+      if (!$roleName) {
+          return response()->json(['ret_code' => 1, 'msg' => 'Missing role_name']);
+      }
+
+      $cameras = \App\WarningMdl::query()->getConnection()->table('role_cctv_tbl')
+          ->where('role_name', $roleName)
+          ->pluck('camera_code')
+          ->toArray();
+
+      return response()->json([
+          'ret_code' => 0,
+          'data' => $cameras
+      ]);
+  }
+
+  public function saveRoleCameras(Request $req)
+  {
+      $roleName = $req->input('role_name');
+      $cameraCodes = $req->input('camera_codes', []);
+
+      if (!$roleName) {
+          return response()->json(['ret_code' => 1, 'msg' => 'Missing role_name']);
+      }
+
+      $connName = (new \App\WarningMdl)->getConnectionName();
+      
+      \DB::connection($connName)->table('role_cctv_tbl')->where('role_name', $roleName)->delete();
+
+      if (!empty($cameraCodes) && is_array($cameraCodes)) {
+          $insertData = [];
+          foreach ($cameraCodes as $code) {
+              $insertData[] = [
+                  'role_name' => $roleName,
+                  'camera_code' => $code,
+                  'created_at' => \Carbon\Carbon::now(),
+                  'updated_at' => \Carbon\Carbon::now(),
+              ];
+          }
+          \DB::connection($connName)->table('role_cctv_tbl')->insert($insertData);
+      }
+
+      return response()->json([
+          'ret_code' => 0,
+          'msg' => 'Saved role cameras successfully'
       ]);
   }
 

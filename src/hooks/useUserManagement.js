@@ -68,6 +68,44 @@ export const useUserManagement = () => {
         }
     }, [fetchUsers]);
 
+    const getRoleCameras = useCallback(async (roleName) => {
+        try {
+            const response = await fetch(`${currentConfig.apiBase}/getRoleCameras`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ role_name: roleName })
+            });
+            const data = await response.json();
+            if (data.ret_code === 0) {
+                return data.data || [];
+            } else {
+                throw new Error(data.msg || 'Error fetching role cameras');
+            }
+        } catch (err) {
+            console.error('getRoleCameras error:', err);
+            throw err;
+        }
+    }, []);
+
+    const saveRoleCameras = useCallback(async (roleName, cameraCodes) => {
+        try {
+            const response = await fetch(`${currentConfig.apiBase}/saveRoleCameras`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ role_name: roleName, camera_codes: cameraCodes })
+            });
+            const data = await response.json();
+            if (data.ret_code === 0) {
+                return true;
+            } else {
+                throw new Error(data.msg || 'Error saving role cameras');
+            }
+        } catch (err) {
+            console.error('saveRoleCameras error:', err);
+            throw err;
+        }
+    }, []);
+
     return {
         users,
         locations,
@@ -75,6 +113,8 @@ export const useUserManagement = () => {
         error,
         fetchUsers,
         saveUser,
-        deleteUser
+        deleteUser,
+        getRoleCameras,
+        saveRoleCameras
     };
 };

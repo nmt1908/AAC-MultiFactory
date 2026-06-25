@@ -65,6 +65,8 @@ export const AuthProvider = ({ children }) => {
             })
             .then(res => res.json())
             .then(data => {
+                // Theo yêu cầu: Tạm thời tắt logic tự động kick ra khi có session_mismatch (đăng nhập nhiều nơi)
+                /*
                 if (data.status === 'ignored' && data.reason === 'session_mismatch') {
                     const storedUser = localStorage.getItem("userData") || sessionStorage.getItem("userData");
                     if (storedUser) {
@@ -82,6 +84,7 @@ export const AuthProvider = ({ children }) => {
                         handleLogout(false, 'kicked');
                     }
                 }
+                */
             })
             .catch(err => console.error("Heartbeat failed", err));
         }, 15 * 1000);

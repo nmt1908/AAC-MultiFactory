@@ -23,3 +23,7 @@ __pycache__/
 *.model
 .Trash-1000/
 package-lock.json
+Danh sách các vị trí camera bên ngoài.xlsx
+generate_svgs.cjs
+globalUserCtrl.php
+last_conversion.md

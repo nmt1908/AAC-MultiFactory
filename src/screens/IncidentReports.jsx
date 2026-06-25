@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IoDownload, IoRefreshOutline, IoSearch } from 'react-icons/io5';
+import * as XLSX from 'xlsx';
 import { currentConfig } from '../config/factoryConfig';
 import Pagination from '../components/Pagination';
 import IncidentEditModal from '../components/IncidentEditModal';
@@ -10,6 +11,7 @@ export default function IncidentReports({ userData }) {
     const { t, i18n } = useTranslation();
     const [incidents, setIncidents] = useState([]);
     const [loading, setLoading] = useState(false);
+    const [exporting, setExporting] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [activeTab, setActiveTab] = useState('security'); // 'security' | 'smartphone'
     const [counts, setCounts] = useState({ security: 0, smartphone: 0 });
@@ -42,46 +44,19 @@ export default function IncidentReports({ userData }) {
         const d = new Date(dateString);
         if (isNaN(d)) return dateString;
         
+        const YYYY = d.getFullYear();
+        const MM = String(d.getMonth() + 1).padStart(2, '0');
+        const DD = String(d.getDate()).padStart(2, '0');
+        
         const hh = String(d.getHours()).padStart(2, '0');
         const mm = String(d.getMinutes()).padStart(2, '0');
         const ss = String(d.getSeconds()).padStart(2, '0');
         
-        const DD = String(d.getDate()).padStart(2, '0');
-        const MM = String(d.getMonth() + 1).padStart(2, '0');
-        const YYYY = d.getFullYear();
-        
-        if (i18n.language === 'vi') {
-            return `${hh}:${mm}:${ss} ${DD}/${MM}/${YYYY}`;
-        }
-        return `${hh}:${mm}:${ss} ${YYYY}/${MM}/${DD}`;
+        return `${YYYY}-${MM}-${DD} ${hh}:${mm}:${ss}`;
     };
 
     const getEventLabel = (eventCode) => {
-        const shortTranslations = {
-            'vi': {
-                'fire': 'Khói / Lửa',
-                'intruder': 'Đột nhập',
-                'smartphone': 'Sử dụng ĐT',
-                'crowb': 'Đám đông',
-                'crowb2': 'Khu vực cấm',
-            },
-            'en': {
-                'fire': 'Fire & Smoke',
-                'intruder': 'Intruder',
-                'smartphone': 'Smartphone',
-                'crowb': 'Crowd',
-                'crowb2': 'Restricted Area',
-            },
-            'cn': {
-                'fire': '烟火',
-                'intruder': '入侵',
-                'smartphone': '玩手机',
-                'crowb': '人群',
-                'crowb2': '禁区',
-            }
-        };
-        const lang = ['vi', 'en', 'cn'].includes(i18n.language) ? i18n.language : 'vi';
-        return shortTranslations[lang][eventCode] || eventCode;
+        return t(`alerts.shortEvents.${eventCode}`, { defaultValue: eventCode });
     };
 
     const getEventColor = (eventCode) => {
@@ -131,13 +106,88 @@ export default function IncidentReports({ userData }) {
         }
     };
 
+    const exportToExcel = async () => {
+        setExporting(true);
+        try {
+            const fetchAll = async (type) => {
+                const response = await fetch(`${currentConfig.apiBase}/getIncidentExplanations`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        page: 1, 
+                        per_page: 10000, 
+                        camera_code: searchTerm, 
+                        date: searchDate,
+                        empno: userData?.empno,
+                        type
+                    })
+                });
+                const data = await response.json();
+                return data.ret_code === 0 ? data.data.items : [];
+            };
+
+            const securityItems = await fetchAll('security');
+            const smartphoneItems = await fetchAll('smartphone');
+
+            const formatForExcel = (items) => {
+                const headerRow = [
+                    t('incidentReports.no', 'STT'), t('incidentReports.area', 'Khu vực'), t('incidentReports.cameraCode', 'Mã Camera'),
+                    t('incidentReports.alertTime', 'Thời gian'), t('incidentReports.alertType', 'Loại cảnh báo'),
+                    t('incidentReports.guardConfirm', 'Bảo vệ xác nhận').replace(/<[^>]+>/g, ''), 
+                    t('incidentReports.deptConfirm', 'Bộ phận LQ xác nhận').replace(/<[^>]+>/g, ''), 
+                    t('incidentReports.anspConfirm', 'PS xác nhận').replace(/<[^>]+>/g, ''), 
+                    t('incidentReports.status', 'Tình trạng'), t('incidentReports.notes', 'Ghi chú')
+                ];
+                
+                const dataArrays = items.map((item, idx) => [
+                    idx + 1,
+                    parseLocation(item.cctv_location),
+                    item.camera_code,
+                    formatDate(item.created_at),
+                    getEventLabel(item.event_code),
+                    item.status === 'true' ? t('incidentReports.correct', 'Đúng') : item.status === 'fail' ? t('incidentReports.incorrect', 'Sai') : t('incidentReports.unclear', 'Chưa rõ'),
+                    item.dept_confirm ? t('incidentReports.confirmed', 'Đã xác nhận') : t('incidentReports.unconfirmed', 'Chưa xác nhận'),
+                    item.ansp_confirm ? t('incidentReports.confirmed', 'Đã xác nhận') : t('incidentReports.unconfirmed', 'Chưa xác nhận'),
+                    item.incident_status === 'resolved' ? t('incidentReports.resolved', 'Đã xử lý') : item.incident_status === 'rejected' ? t('incidentReports.rejected', 'Từ chối') : item.incident_status === 'processing' ? t('incidentReports.processing', 'Đang xử lý') : t('incidentReports.pending', 'Chờ xử lý'),
+                    item.incident_notes || '-'
+                ]);
+
+                return [
+                    [`Ngày xuất / Export Date: ${formatDate(new Date())}`],
+                    [], // empty row
+                    headerRow,
+                    ...dataArrays
+                ];
+            };
+
+            const wsSecurity = XLSX.utils.aoa_to_sheet(formatForExcel(securityItems));
+            const wsSmartphone = XLSX.utils.aoa_to_sheet(formatForExcel(smartphoneItems));
+
+            // Adjust column widths for better readability
+            const colWidths = [{wch: 5}, {wch: 15}, {wch: 15}, {wch: 25}, {wch: 15}, {wch: 15}, {wch: 20}, {wch: 15}, {wch: 15}, {wch: 30}];
+            wsSecurity['!cols'] = colWidths;
+            wsSmartphone['!cols'] = colWidths;
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, wsSecurity, "Security Incidents");
+            XLSX.utils.book_append_sheet(wb, wsSmartphone, "Smartphone Violations");
+
+            XLSX.writeFile(wb, `Incident_Reports_${searchDate}.xlsx`);
+        } catch (error) {
+            console.error('Error exporting to excel:', error);
+            alert(t('incidentReports.exportError', 'Có lỗi xảy ra khi xuất Excel.'));
+        } finally {
+            setExporting(false);
+        }
+    };
+
     useEffect(() => {
         fetchIncidents(1, false);
         
-        // 10s polling ngầm
+        // 30s polling ngầm để giảm tải db (too many connections)
         const intervalId = setInterval(() => {
             fetchIncidents(1, true);
-        }, 10000);
+        }, 30000);
 
         return () => clearInterval(intervalId);
     }, [searchTerm, searchDate, activeTab]);
@@ -155,14 +205,14 @@ export default function IncidentReports({ userData }) {
                                 onClick={() => setActiveTab('security')}
                                 className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${activeTab === 'security' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'} flex items-center gap-2`}
                             >
-                                <span>Sự cố An ninh</span>
+                                <span>{t('incidentReports.securityIncidents', 'Sự cố An ninh')}</span>
                                 <span className={`text-[10px] min-w-[1.25rem] px-1 rounded-full ${activeTab === 'security' ? 'bg-slate-900 text-white' : 'bg-slate-300 text-slate-600'}`}>{counts.security || 0}</span>
                             </button>
                             <button 
                                 onClick={() => setActiveTab('smartphone')}
                                 className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${activeTab === 'smartphone' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'} flex items-center gap-2`}
                             >
-                                <span>Vi phạm Điện thoại</span>
+                                <span>{t('incidentReports.smartphoneViolations', 'Vi phạm Điện thoại')}</span>
                                 <span className={`text-[10px] min-w-[1.25rem] px-1 rounded-full ${activeTab === 'smartphone' ? 'bg-slate-900 text-white' : 'bg-slate-300 text-slate-600'}`}>{counts.smartphone || 0}</span>
                             </button>
                         </div>
@@ -185,6 +235,14 @@ export default function IncidentReports({ userData }) {
                                 onChange={(from) => setSearchDate(from)}
                             />
                         </div>
+                        <button
+                            onClick={exportToExcel}
+                            disabled={exporting || (!counts.security && !counts.smartphone)}
+                            className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-all text-sm font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            <IoDownload size={16} className={exporting ? 'animate-bounce' : ''} />
+                            {exporting ? t('incidentReports.exporting', 'Đang xuất...') : t('incidentReports.exportExcel', 'Xuất Excel')}
+                        </button>
                         <button
                             onClick={() => fetchIncidents(1, false)}
                             className="flex items-center gap-2 px-4 py-2 bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200 transition-all text-sm font-bold border border-slate-200"
@@ -238,7 +296,7 @@ export default function IncidentReports({ userData }) {
                                                 <span className={`font-bold ${item.status === 'true' ? 'text-green-600' : item.status === 'fail' ? 'text-red-600' : 'text-orange-500'}`}>
                                                     {item.status === 'true' ? t('incidentReports.correct') : item.status === 'fail' ? t('incidentReports.incorrect') : t('incidentReports.unclear')}
                                                 </span>
-                                                {item.verifier && <span className="text-[10px] text-slate-500 mt-0.5">{item.verifier}</span>}
+                                                {item.verifier && <span className="text-[10px] text-slate-500 mt-0.5">{item.verifier_name ? `${item.verifier_name} (${item.verifier})` : item.verifier}</span>}
                                                 {item.reason && <span className="text-[10px] text-slate-500 italic mt-0.5" title={item.reason}>{t('incidentReports.reason')} {item.reason.length > 10 ? item.reason.substring(0,10)+'...' : item.reason}</span>}
                                             </div>
                                         </td>
@@ -251,10 +309,12 @@ export default function IncidentReports({ userData }) {
                                         <td className="px-4 py-3 border-r border-slate-100 text-center">
                                             <span className={`px-2 py-1 rounded-md text-xs font-bold ${
                                                 item.incident_status === 'resolved' ? 'bg-green-100 text-green-700' : 
+                                                item.incident_status === 'rejected' ? 'bg-red-100 text-red-700' : 
                                                 item.incident_status === 'processing' ? 'bg-blue-100 text-blue-700' :
-                                                'bg-orange-100 text-orange-700'
+                                                'bg-yellow-100 text-yellow-700'
                                             }`}>
                                                 {item.incident_status === 'resolved' ? t('incidentReports.resolved', 'Đã xử lý') : 
+                                                 item.incident_status === 'rejected' ? t('incidentReports.rejected', 'Từ chối') : 
                                                  item.incident_status === 'processing' ? t('incidentReports.processing', 'Đang xử lý') :
                                                  t('incidentReports.pending', 'Chờ xử lý')}
                                             </span>

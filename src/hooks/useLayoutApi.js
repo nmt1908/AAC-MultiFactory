@@ -67,7 +67,7 @@ function mapCameraToPayload(cam) {
  * Hook quản lý camera layout API
  * @returns {Object} { cameras, loading, error, fetchLayout, saveLayout, deleteCamera }
  */
-export function useLayoutApi() {
+export function useLayoutApi(role) {
     const [cameras, setCameras] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -75,7 +75,7 @@ export function useLayoutApi() {
     const fetchLayout = useCallback(async () => {
         setLoading(true);
         try {
-            const res = await fetch(`${CCTV_API_BASE}/layout/get`, {
+            const res = await fetch(`${CCTV_API_BASE}/layout/get?role=${role || ''}`, {
                 method: 'GET',
             });
 
@@ -117,7 +117,7 @@ export function useLayoutApi() {
             setError(err);
             setLoading(false);
         }
-    }, []);
+    }, [role]);
 
     const saveLayout = useCallback(async (camerasToSave) => {
         try {

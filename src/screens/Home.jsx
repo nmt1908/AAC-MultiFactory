@@ -70,7 +70,7 @@ export default function Home() {
   const [highlightedCameraId, setHighlightedCameraId] = useState(null);
 
   // ===== API Hooks =====
-  const { cameras, setCameras, saveLayout, deleteCamera: apiDeleteCamera, deleteSensor: apiDeleteSensor } = useLayoutApi();
+  const { cameras, setCameras, saveLayout, deleteCamera: apiDeleteCamera, deleteSensor: apiDeleteSensor } = useLayoutApi(userData?.role);
   const { sensorDetails, saveSensorLayout, getSensorListForAllCctv } = useSensorApi();
   const { allCctv, setAllCctv, totalUnmapped } = useUnmappedCameras();
 
@@ -80,7 +80,7 @@ export default function Home() {
     if (newViewCamera !== undefined) setViewCamera(newViewCamera);
   }, []);
 
-  const { alerts } = useAlertsApi(editMode, viewCamera, viewedAlert, handlePanelStateChange);
+  const { alerts } = useAlertsApi(userData?.role, editMode, viewCamera, viewedAlert, handlePanelStateChange);
 
   // ===== Effects =====
   // Add sensors to allCctv when sensorDetails loads
