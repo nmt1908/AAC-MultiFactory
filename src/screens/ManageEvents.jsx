@@ -325,16 +325,38 @@ export default function ManageEvents() {
 
     const handleDownload = async (url, filename) => {
         if (!url) return;
-        setDownloading(true);
+        
         try {
-            // Because the image is on a different origin, fetch will be blocked by CORS without proper headers.
-            // Opening it in a new tab allows the browser to display/download it bypassing CORS.
-            window.open(url, '_blank');
+            // Lấy đường dẫn tương đối của ảnh
+            let photoPath = '';
+            if (url.startsWith(currentConfig.storageBase)) {
+                photoPath = url.replace(currentConfig.storageBase, '');
+            } else if (url.includes('/cctv/')) {
+                photoPath = url.split('/cctv/')[1];
+            }
+
+            if (photoPath) {
+                // Gọi API tải file qua phương thức POST bằng Form ẩn (Backend route chỉ nhận POST)
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = `${currentConfig.apiBase}/downloadImg`;
+                form.target = '_blank'; // Mở tab mới phòng hờ nếu có lỗi thì hiển thị thay vì reload
+                
+                const inputPhoto = document.createElement('input');
+                inputPhoto.type = 'hidden';
+                inputPhoto.name = 'photo';
+                inputPhoto.value = photoPath;
+                form.appendChild(inputPhoto);
+                
+                document.body.appendChild(form);
+                form.submit();
+                document.body.removeChild(form);
+            } else {
+                window.open(url, '_blank');
+            }
         } catch (err) {
-            console.error('Download failed:', err);
-            alert(t('manageEvents.downloadFailed', 'Download failed. Please try again.'));
-        } finally {
-            setDownloading(false);
+            console.error('Download setup failed:', err);
+            window.open(url, '_blank');
         }
     };
 

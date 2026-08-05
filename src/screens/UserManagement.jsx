@@ -82,7 +82,7 @@ export default function UserManagement({ userData }) {
 
     const openAddModal = () => {
         setEditingUser(null);
-        setFormData({ empno: '', role: 'user', locations: [] });
+        setFormData({ empno: '', role: 'area_manager', locations: [] });
         setLocationSearchTerm('');
         setCctvSearchTerm('');
         setIsModalOpen(true);
@@ -407,7 +407,6 @@ export default function UserManagement({ userData }) {
                                         onChange={e => setFormData({...formData, role: e.target.value})}
                                         className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white"
                                     >
-                                        <option value="user">{t('roles.user', 'User (Thường)')}</option>
                                         <option value="area_manager">{t('roles.area_manager', 'Area Manager (Quản lý khu vực)')}</option>
                                         <option value="product_security">{t('roles.product_security', 'Product Security (ANSP)')}</option>
                                         <option value="guard_cctv">{t('roles.guard_cctv', 'Bảo vệ phòng CCTV')}</option>

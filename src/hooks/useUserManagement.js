@@ -75,6 +75,10 @@ export const useUserManagement = () => {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ role_name: roleName })
             });
+            if (!response.ok) {
+                console.error(`getRoleCameras error: HTTP ${response.status}`);
+                return [];
+            }
             const data = await response.json();
             if (data.ret_code === 0) {
                 return data.data || [];
@@ -83,7 +87,7 @@ export const useUserManagement = () => {
             }
         } catch (err) {
             console.error('getRoleCameras error:', err);
-            throw err;
+            return [];
         }
     }, []);
 
@@ -94,6 +98,9 @@ export const useUserManagement = () => {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ role_name: roleName, camera_codes: cameraCodes })
             });
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: Route saveRoleCameras chưa được khai báo trên server backend.`);
+            }
             const data = await response.json();
             if (data.ret_code === 0) {
                 return true;

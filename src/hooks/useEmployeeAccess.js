@@ -20,21 +20,6 @@ export function useEmployeeAccess() {
         setError(null);
 
         try {
-            const isNumeric = /^\d+$/.test(empno);
-
-            if (isNumeric) {
-                const empnoWithoutLeadingZeros = empno.replace(/^0+/, '') || '0';
-                if (empno !== empnoWithoutLeadingZeros) {
-                    const [result1, result2] = await Promise.all([
-                        checkSingleEmpno(empno, fingerprintHash),
-                        checkSingleEmpno(empnoWithoutLeadingZeros, fingerprintHash)
-                    ]);
-                    if (result1.allow) return result1;
-                    if (result2.allow) return result2;
-                    return result1;
-                }
-            }
-
             return await checkSingleEmpno(empno, fingerprintHash);
         } catch (err) {
             console.error('Employee access check error:', err);

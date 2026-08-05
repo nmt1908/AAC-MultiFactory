@@ -26,7 +26,15 @@ class cctvCtrl extends Controller
       return response()->json(['error' => 'File not found', 'path' => $storagePath], 404);
     }
 
-    return response()->download($storagePath);
+    // Không dùng response()->download() vì hàm này trả về BinaryFileResponse (không có method ->header() gây lỗi ở Cors.php)
+    // Thay vào đó, đọc file và trả về Response thường với header đính kèm
+    $fileContent = file_get_contents($storagePath);
+    $mimeType = mime_content_type($storagePath) ?: 'image/jpeg';
+    
+    return response($fileContent, 200, [
+        'Content-Type' => $mimeType,
+        'Content-Disposition' => 'attachment; filename="' . basename($storagePath) . '"'
+    ]);
   }
   public function addNewArea(Request $req)
   {
