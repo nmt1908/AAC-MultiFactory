@@ -15,11 +15,11 @@ export default function IncidentReports({ userData }) {
     const [searchTerm, setSearchTerm] = useState('');
     const [activeTab, setActiveTab] = useState('security'); // 'security' | 'smartphone'
     const [counts, setCounts] = useState({ security: 0, smartphone: 0 });
-    
+
     const today = new Date();
     const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     const [searchDate, setSearchDate] = useState(todayStr);
-    
+
     const [pagination, setPagination] = useState({
         currentPage: 1,
         totalPages: 1,
@@ -43,15 +43,15 @@ export default function IncidentReports({ userData }) {
     const formatDate = (dateString) => {
         const d = new Date(dateString);
         if (isNaN(d)) return dateString;
-        
+
         const YYYY = d.getFullYear();
         const MM = String(d.getMonth() + 1).padStart(2, '0');
         const DD = String(d.getDate()).padStart(2, '0');
-        
+
         const hh = String(d.getHours()).padStart(2, '0');
         const mm = String(d.getMinutes()).padStart(2, '0');
         const ss = String(d.getSeconds()).padStart(2, '0');
-        
+
         return `${YYYY}-${MM}-${DD} ${hh}:${mm}:${ss}`;
     };
 
@@ -76,10 +76,10 @@ export default function IncidentReports({ userData }) {
             const response = await fetch(`${currentConfig.apiBase}/getIncidentExplanations`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ 
-                    page, 
-                    per_page: 15, 
-                    camera_code: searchTerm, 
+                body: JSON.stringify({
+                    page,
+                    per_page: 15,
+                    camera_code: searchTerm,
                     date: searchDate,
                     empno: userData?.empno,
                     type: activeTab
@@ -113,10 +113,10 @@ export default function IncidentReports({ userData }) {
                 const response = await fetch(`${currentConfig.apiBase}/getIncidentExplanations`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ 
-                        page: 1, 
-                        per_page: 10000, 
-                        camera_code: searchTerm, 
+                    body: JSON.stringify({
+                        page: 1,
+                        per_page: 10000,
+                        camera_code: searchTerm,
                         date: searchDate,
                         empno: userData?.empno,
                         type
@@ -133,12 +133,12 @@ export default function IncidentReports({ userData }) {
                 const headerRow = [
                     t('incidentReports.no', 'STT'), t('incidentReports.area', 'Khu vực'), t('incidentReports.cameraCode', 'Mã Camera'),
                     t('incidentReports.alertTime', 'Thời gian'), t('incidentReports.alertType', 'Loại cảnh báo'),
-                    t('incidentReports.guardConfirm', 'Bảo vệ xác nhận').replace(/<[^>]+>/g, ''), 
-                    t('incidentReports.deptConfirm', 'Bộ phận LQ xác nhận').replace(/<[^>]+>/g, ''), 
-                    t('incidentReports.anspConfirm', 'PS xác nhận').replace(/<[^>]+>/g, ''), 
+                    t('incidentReports.guardConfirm', 'Bảo vệ xác nhận').replace(/<[^>]+>/g, ''),
+                    t('incidentReports.deptConfirm', 'Bộ phận LQ xác nhận').replace(/<[^>]+>/g, ''),
+                    t('incidentReports.anspConfirm', 'PS xác nhận').replace(/<[^>]+>/g, ''),
                     t('incidentReports.status', 'Tình trạng'), t('incidentReports.notes', 'Ghi chú')
                 ];
-                
+
                 const dataArrays = items.map((item, idx) => [
                     idx + 1,
                     parseLocation(item.cctv_location),
@@ -164,7 +164,7 @@ export default function IncidentReports({ userData }) {
             const wsSmartphone = XLSX.utils.aoa_to_sheet(formatForExcel(smartphoneItems));
 
             // Adjust column widths for better readability
-            const colWidths = [{wch: 5}, {wch: 15}, {wch: 15}, {wch: 25}, {wch: 15}, {wch: 15}, {wch: 20}, {wch: 15}, {wch: 15}, {wch: 30}];
+            const colWidths = [{ wch: 5 }, { wch: 15 }, { wch: 15 }, { wch: 25 }, { wch: 15 }, { wch: 15 }, { wch: 20 }, { wch: 15 }, { wch: 15 }, { wch: 30 }];
             wsSecurity['!cols'] = colWidths;
             wsSmartphone['!cols'] = colWidths;
 
@@ -183,7 +183,7 @@ export default function IncidentReports({ userData }) {
 
     useEffect(() => {
         fetchIncidents(1, false);
-        
+
         // 30s polling ngầm để giảm tải db (too many connections)
         const intervalId = setInterval(() => {
             fetchIncidents(1, true);
@@ -201,14 +201,14 @@ export default function IncidentReports({ userData }) {
                         <h3 className="text-lg font-bold text-slate-800 tracking-tight shrink-0">{t('incidentReports.title', 'Giải trình sự cố')}</h3>
                         {/* Top Tabs */}
                         <div className="flex bg-slate-200/60 p-1 rounded-xl">
-                            <button 
+                            <button
                                 onClick={() => setActiveTab('security')}
                                 className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${activeTab === 'security' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'} flex items-center gap-2`}
                             >
                                 <span>{t('incidentReports.securityIncidents', 'Sự cố An ninh')}</span>
                                 <span className={`text-[10px] min-w-[1.25rem] px-1 rounded-full ${activeTab === 'security' ? 'bg-slate-900 text-white' : 'bg-slate-300 text-slate-600'}`}>{counts.security || 0}</span>
                             </button>
-                            <button 
+                            <button
                                 onClick={() => setActiveTab('smartphone')}
                                 className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${activeTab === 'smartphone' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'} flex items-center gap-2`}
                             >
@@ -297,7 +297,7 @@ export default function IncidentReports({ userData }) {
                                                     {item.status === 'true' ? t('incidentReports.correct') : item.status === 'fail' ? t('incidentReports.incorrect') : t('incidentReports.unclear')}
                                                 </span>
                                                 {item.verifier && <span className="text-[10px] text-slate-500 mt-0.5">{item.verifier_name ? `${item.verifier_name} (${item.verifier})` : item.verifier}</span>}
-                                                {item.reason && <span className="text-[10px] text-slate-500 italic mt-0.5" title={item.reason}>{t('incidentReports.reason')} {item.reason.length > 10 ? item.reason.substring(0,10)+'...' : item.reason}</span>}
+                                                {item.reason && <span className="text-[10px] text-slate-500 italic mt-0.5" title={item.reason}>{t('incidentReports.reason')} {item.reason.length > 10 ? item.reason.substring(0, 10) + '...' : item.reason}</span>}
                                             </div>
                                         </td>
                                         <td className="px-4 py-3 border-r border-slate-100 text-center">
@@ -307,16 +307,15 @@ export default function IncidentReports({ userData }) {
                                             {item.ansp_confirm ? <span className="text-blue-600 font-bold text-[10px]">{t('incidentReports.confirmed')}</span> : <span className="text-slate-300 text-[10px]">{t('incidentReports.unconfirmed')}</span>}
                                         </td>
                                         <td className="px-4 py-3 border-r border-slate-100 text-center">
-                                            <span className={`px-2 py-1 rounded-md text-xs font-bold ${
-                                                item.incident_status === 'resolved' ? 'bg-green-100 text-green-700' : 
-                                                item.incident_status === 'rejected' ? 'bg-red-100 text-red-700' : 
-                                                item.incident_status === 'processing' ? 'bg-blue-100 text-blue-700' :
-                                                'bg-yellow-100 text-yellow-700'
-                                            }`}>
-                                                {item.incident_status === 'resolved' ? t('incidentReports.resolved', 'Đã xử lý') : 
-                                                 item.incident_status === 'rejected' ? t('incidentReports.rejected', 'Từ chối') : 
-                                                 item.incident_status === 'processing' ? t('incidentReports.processing', 'Đang xử lý') :
-                                                 t('incidentReports.pending', 'Chờ xử lý')}
+                                            <span className={`px-2 py-1 rounded-md text-xs font-bold ${item.incident_status === 'resolved' ? 'bg-green-100 text-green-700' :
+                                                    item.incident_status === 'rejected' ? 'bg-red-100 text-red-700' :
+                                                        item.incident_status === 'processing' ? 'bg-blue-100 text-blue-700' :
+                                                            'bg-yellow-100 text-yellow-700'
+                                                }`}>
+                                                {item.incident_status === 'resolved' ? t('incidentReports.resolved', 'Đã xử lý') :
+                                                    item.incident_status === 'rejected' ? t('incidentReports.rejected', 'Từ chối') :
+                                                        item.incident_status === 'processing' ? t('incidentReports.processing', 'Đang xử lý') :
+                                                            t('incidentReports.pending', 'Chờ xử lý')}
                                             </span>
                                         </td>
                                         <td className="px-4 py-3 max-w-[300px] truncate text-slate-500" title={item.incident_notes}>{item.incident_notes || '-'}</td>

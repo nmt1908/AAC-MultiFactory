@@ -831,6 +831,26 @@ class cctvCtrl extends Controller
     ];
   }
 
+  private function extractLocationNames($locData)
+  {
+    if (empty($locData)) return [];
+    $names = [];
+    if (is_array($locData)) {
+      foreach (['vi', 'en', 'cn'] as $lang) {
+        if (!empty($locData[$lang])) $names[] = mb_strtolower(trim($locData[$lang]));
+      }
+    } else if (is_string($locData)) {
+      $names[] = mb_strtolower(trim($locData));
+      $decoded = json_decode($locData, true);
+      if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+        foreach (['vi', 'en', 'cn'] as $lang) {
+          if (!empty($decoded[$lang])) $names[] = mb_strtolower(trim($decoded[$lang]));
+        }
+      }
+    }
+    return array_unique(array_filter($names));
+  }
+
   private function cleanupStaleSessions()
   {
     try {
@@ -972,7 +992,17 @@ class cctvCtrl extends Controller
         $locations = [];
         if (isset($employee->role) && $employee->role === 'area_manager') {
             $connName = $employee->getConnectionName();
-            $locations = \DB::connection($connName)->table('employee_areas')->where('empno', $employee->empno)->pluck('location')->toArray();
+            $empRaw = (string)$empno;
+            $empNoZero = ltrim($empRaw, '0');
+            $empVariants = array_unique([
+                $empRaw,
+                (string)$employee->empno,
+                $empNoZero,
+                ltrim((string)$employee->empno, '0'),
+                '0' . $empNoZero,
+                '00' . $empNoZero
+            ]);
+            $locations = \DB::connection($connName)->table('employee_areas')->whereIn('empno', $empVariants)->pluck('location')->toArray();
         }
 
         return response()->json([
@@ -1475,13 +1505,19 @@ class cctvCtrl extends Controller
           $areaManagers = [];
           if ($camLoc) {
               $allAreas = \DB::connection($connName)->table('employee_areas')->get();
+              $cctvNames = $this->extractLocationNames($camLoc);
               foreach ($allAreas as $area) {
-                  $areaLocName = $area->location;
-                  $decoded = json_decode($area->location, true);
-                  if (json_last_error() === JSON_ERROR_NONE && isset($decoded['vi'])) {
-                      $areaLocName = $decoded['vi'];
+                  $areaNames = $this->extractLocationNames($area->location);
+                  $isMatch = false;
+                  foreach ($cctvNames as $cn) {
+                      foreach ($areaNames as $an) {
+                          if ($cn === $an || mb_strpos($cn, $an) !== false || mb_strpos($an, $cn) !== false) {
+                              $isMatch = true;
+                              break 2;
+                          }
+                      }
                   }
-                  if (stripos($camLoc, $areaLocName) !== false) {
+                  if ($isMatch) {
                       $areaManagers[] = $area->empno;
                   }
               }
@@ -1504,17 +1540,20 @@ class cctvCtrl extends Controller
                        . "<b>Đường dẫn (Link):</b> <a href='https://gmo021.cansportsvg.com/ps/aac/'>https://gmo021.cansportsvg.com/ps/aac/</a>";
 
               foreach ($areaManagers as $mgrEmpno) {
-                  $managerUser = \App\globalUserMdl::where('empno', $mgrEmpno)->first();
-                  
-                  if (!$managerUser && strlen($mgrEmpno) == 5) {
-                      $managerUser = \App\globalUserMdl::where('empno', '0' . $mgrEmpno)->first();
-                  }
-                  if (!$managerUser) {
-                      $managerUser = \App\globalUserMdl::where('group_empno', $mgrEmpno)->first();
-                  }
-                  if (!$managerUser && strlen($mgrEmpno) == 5) {
-                      $managerUser = \App\globalUserMdl::where('group_empno', '0' . $mgrEmpno)->first();
-                  }
+                  $mgrRaw = (string)$mgrEmpno;
+                  $mgrNoZero = ltrim($mgrRaw, '0');
+                  $mgrVariants = array_unique([
+                      $mgrRaw,
+                      $mgrNoZero,
+                      '0' . $mgrNoZero,
+                      '00' . $mgrNoZero,
+                      '000' . $mgrNoZero
+                  ]);
+
+                  $managerUser = \App\globalUserMdl::where(function($q) use ($mgrVariants) {
+                      $q->whereIn('empno', $mgrVariants)
+                        ->orWhereIn('group_empno', $mgrVariants);
+                  })->first();
 
                   if ($managerUser && !empty($managerUser->email)) {
                       $insertData = [
@@ -1645,22 +1684,33 @@ class cctvCtrl extends Controller
 
           if ($employee && isset($employee->role) && $employee->role === 'area_manager') {
               $connName = $employee->getConnectionName();
-              $locations = \DB::connection($connName)->table('employee_areas')->where('empno', $employee->empno)->pluck('location')->toArray();
+              $empRaw = (string)$empno;
+              $empNoZero = ltrim($empRaw, '0');
+              $empVariants = array_unique([
+                  $empRaw,
+                  (string)$employee->empno,
+                  $empNoZero,
+                  ltrim((string)$employee->empno, '0'),
+                  '0' . $empNoZero,
+                  '00' . $empNoZero
+              ]);
+              $locations = \DB::connection($connName)->table('employee_areas')->whereIn('empno', $empVariants)->pluck('location')->toArray();
               
               if (!empty($locations)) {
-                  // Optimization: Pre-fetch matching cameras from cctv_tbl instead of heavy LIKE conditions on the main query
+                  // Optimization: Pre-fetch matching cameras from cctv_tbl using extractLocationNames
                   $allCctvs = \DB::connection($connName)->table('cctv_tbl')->select('code', 'location')->get();
                   $matchedCams = [];
                   foreach ($allCctvs as $cctv) {
+                      $cctvNames = $this->extractLocationNames($cctv->location);
                       foreach ($locations as $loc) {
-                          $locName = $loc;
-                          $decoded = json_decode($loc, true);
-                          if (json_last_error() === JSON_ERROR_NONE && isset($decoded['vi'])) {
-                              $locName = $decoded['vi'];
-                          }
-                          if (stripos($cctv->location, $locName) !== false) {
-                              $matchedCams[] = $cctv->code;
-                              break;
+                          $assignedNames = $this->extractLocationNames($loc);
+                          foreach ($cctvNames as $cn) {
+                              foreach ($assignedNames as $an) {
+                                  if ($cn === $an || mb_strpos($cn, $an) !== false || mb_strpos($an, $cn) !== false) {
+                                      $matchedCams[] = $cctv->code;
+                                      break 3;
+                                  }
+                              }
                           }
                       }
                   }
@@ -1668,7 +1718,7 @@ class cctvCtrl extends Controller
                   if (empty($matchedCams)) {
                       $query->where('warning_tbl.camera_code', 'NO_MATCH_IMPOSSIBLE_VALUE');
                   } else {
-                      $query->whereIn('warning_tbl.camera_code', $matchedCams);
+                      $query->whereIn('warning_tbl.camera_code', array_unique($matchedCams));
                   }
               } else {
                   // If area_manager but no locations assigned, return nothing
@@ -1845,13 +1895,19 @@ class cctvCtrl extends Controller
               $areaManagers = [];
               if ($camLoc) {
                   $allAreas = \DB::connection($connName)->table('employee_areas')->get();
+                  $cctvNames = $this->extractLocationNames($camLoc);
                   foreach ($allAreas as $area) {
-                      $areaLocName = $area->location;
-                      $decoded = json_decode($area->location, true);
-                      if (json_last_error() === JSON_ERROR_NONE && isset($decoded['vi'])) {
-                          $areaLocName = $decoded['vi'];
+                      $areaNames = $this->extractLocationNames($area->location);
+                      $isMatch = false;
+                      foreach ($cctvNames as $cn) {
+                          foreach ($areaNames as $an) {
+                              if ($cn === $an || mb_strpos($cn, $an) !== false || mb_strpos($an, $cn) !== false) {
+                                  $isMatch = true;
+                                  break 2;
+                              }
+                          }
                       }
-                      if (stripos($camLoc, $areaLocName) !== false) {
+                      if ($isMatch) {
                           $areaManagers[] = $area->empno;
                       }
                   }
@@ -1874,21 +1930,20 @@ class cctvCtrl extends Controller
                            . "<b>Đường dẫn (Link):</b> <a href='https://gmo021.cansportsvg.com/ps/aac/'>https://gmo021.cansportsvg.com/ps/aac/</a>";
 
                   foreach ($areaManagers as $empno) {
-                      // Truy xuất thông tin user để lấy email
-                      $managerUser = \App\globalUserMdl::where('empno', $empno)->first();
-                      
-                      // Trường hợp mã 5 số, thử thêm số 0 ở đầu
-                      if (!$managerUser && strlen($empno) == 5) {
-                          $managerUser = \App\globalUserMdl::where('empno', '0' . $empno)->first();
-                      }
-                      
-                      // Nếu vẫn không thấy, thử tìm bằng group_empno
-                      if (!$managerUser) {
-                          $managerUser = \App\globalUserMdl::where('group_empno', $empno)->first();
-                      }
-                      if (!$managerUser && strlen($empno) == 5) {
-                          $managerUser = \App\globalUserMdl::where('group_empno', '0' . $empno)->first();
-                      }
+                      $mgrRaw = (string)$empno;
+                      $mgrNoZero = ltrim($mgrRaw, '0');
+                      $mgrVariants = array_unique([
+                          $mgrRaw,
+                          $mgrNoZero,
+                          '0' . $mgrNoZero,
+                          '00' . $mgrNoZero,
+                          '000' . $mgrNoZero
+                      ]);
+
+                      $managerUser = \App\globalUserMdl::where(function($q) use ($mgrVariants) {
+                          $q->whereIn('empno', $mgrVariants)
+                            ->orWhereIn('group_empno', $mgrVariants);
+                      })->first();
 
                       // Nếu có email thì mới gửi
                       if ($managerUser && !empty($managerUser->email)) {
@@ -2025,15 +2080,20 @@ class cctvCtrl extends Controller
       $users = \App\employeeStatusMdl::orderBy('created_at', 'desc')->get();
       $connName = (new \App\employeeStatusMdl)->getConnectionName();
       
-      // Get all areas and map to empno
+      // Get all areas and map to empno (handling leading zero variations)
       $allAreas = \DB::connection($connName)->table('employee_areas')->get();
       $areasMap = [];
       foreach ($allAreas as $area) {
-          $areasMap[$area->empno][] = $area->location;
+          $rawEmp = (string)$area->empno;
+          $noZero = ltrim($rawEmp, '0');
+          $areasMap[$rawEmp][] = $area->location;
+          $areasMap[$noZero][] = $area->location;
+          $areasMap['0' . $noZero][] = $area->location;
+          $areasMap['00' . $noZero][] = $area->location;
       }
 
       foreach ($users as $user) {
-          $user->locations = isset($areasMap[$user->empno]) ? $areasMap[$user->empno] : [];
+          $user->locations = isset($areasMap[$user->empno]) ? array_unique($areasMap[$user->empno]) : [];
       }
 
       // Fetch employee info for names and depts
@@ -2225,6 +2285,45 @@ class cctvCtrl extends Controller
           'ret_code' => 0,
           'msg' => 'Saved role cameras successfully'
       ]);
+  }
+
+  public function testSendEmail(Request $req)
+  {
+      $targetEmail = $req->input('email', 'minhtam.nguyen@spg-sportsgear.com');
+      
+      $msgBody = "<b>[TEST EMAIL] Kiểm tra hệ thống gửi mail AAC CCTV</b><br><br>"
+               . "<b>- Thời gian gửi:</b> " . \Carbon\Carbon::now()->format('Y-m-d H:i:s') . "<br>"
+               . "<b>- Trạng thái hệ thống:</b> Hoạt động bình thường<br>"
+               . "<b>- Email người nhận:</b> " . $targetEmail . "<br><br>"
+               . "Đây là email thử nghiệm từ hệ thống AAC CCTV. Vui lòng không trả lời email này.<br>"
+               . "<b>Link hệ thống:</b> <a href='https://gmo021.cansportsvg.com/ps/aac/'>https://gmo021.cansportsvg.com/ps/aac/</a>";
+
+      try {
+          $insertData = [
+              'target'        => $targetEmail,
+              'msg_type'      => 's',
+              'msg_subject'   => '[AAC CCTV Test] Thử nghiệm gửi email hệ thống',
+              'msg_body'      => $msgBody,
+              'msg_method'    => 'email',
+              'msg_url'       => null,
+              'mail_template'  => null,
+              'mail_data'      => null
+          ];
+
+          \App\msgCenterMsgDataTbl::insert($insertData);
+
+          return response()->json([
+              'ret_code' => 0,
+              'msg'      => "Đã đẩy email thử nghiệm tới {$targetEmail} vào bảng msgCenterMsgDataTbl thành công!",
+              'data'     => $insertData
+          ]);
+      } catch (\Exception $e) {
+          return response()->json([
+              'ret_code' => -1,
+              'msg'      => 'Lỗi khi đẩy mail thử nghiệm vào database',
+              'error'    => $e->getMessage()
+          ], 500);
+      }
   }
 
 }
