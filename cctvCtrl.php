@@ -938,21 +938,58 @@ class cctvCtrl extends Controller
   //     ], 200);
   //   }
   // }
+  private function resolveAllEmpnos($empno)
+  {
+      if (!$empno) return [];
+      $empRaw = (string)$empno;
+      $empNoZero = ltrim($empRaw, '0');
+      $allEmpnos = [$empRaw, $empNoZero, '0' . $empNoZero, '00' . $empNoZero];
+
+      try {
+          $globalUser = \App\globalUserMdl::where(function($q) use ($allEmpnos) {
+              $q->whereIn('empno', $allEmpnos)
+                ->orWhereIn('group_empno', $allEmpnos)
+                ->orWhereIn('username', $allEmpnos);
+          })->first();
+
+          if ($globalUser) {
+              if (!empty($globalUser->empno)) {
+                  $e = (string)$globalUser->empno;
+                  $ez = ltrim($e, '0');
+                  $allEmpnos = array_merge($allEmpnos, [$e, $ez, '0' . $ez, '00' . $ez]);
+              }
+              if (!empty($globalUser->group_empno)) {
+                  $ge = (string)$globalUser->group_empno;
+                  $gez = ltrim($ge, '0');
+                  $allEmpnos = array_merge($allEmpnos, [$ge, $gez, '0' . $gez, '00' . $gez]);
+              }
+          }
+      } catch (\Exception $ex) {
+          // Fallback to initial variants
+      }
+
+      return array_values(array_unique(array_filter($allEmpnos)));
+  }
+
   public function checkEmployeeStatus(Request $req)
   {
     try {
       $this->cleanupStaleSessions(); // Dọn dẹp các phiên cũ trước khi check
       $empno = $req->input('empno');
       $currentIp = $req->ip();
-      // 1. Tìm nhân viên (Logic tìm flexible)
-      $employee = employeeStatusMdl::where('empno', $empno)->first();
 
-      // Nếu không tìm thấy, thử thêm/bớt số 0 ở đầu
-      if (!$employee && substr($empno, 0, 1) === '0') {
-        $employee = employeeStatusMdl::where('empno', ltrim($empno, '0'))->first();
-      } else if (!$employee && substr($empno, 0, 1) !== '0') {
-        $employee = employeeStatusMdl::where('empno', '0' . $empno)->first();
+      if (!$empno) {
+        return response()->json([
+          'allow' => false,
+          'role' => 'user'
+        ]);
       }
+
+      $searchEmpnos = $this->resolveAllEmpnos($empno);
+
+      // 1. Tìm nhân viên bằng empno trong employee_status (bảng employee_status chỉ có cột empno)
+      $employee = employeeStatusMdl::whereIn('empno', $searchEmpnos)->first();
+
       if ($employee) {
         // 2. Timeout Check (30 giây Siêu nhanh)
         $lastActivity = $employee->last_activity ? Carbon::parse($employee->last_activity) : null;
@@ -992,24 +1029,13 @@ class cctvCtrl extends Controller
         $locations = [];
         if (isset($employee->role) && $employee->role === 'area_manager') {
             $connName = $employee->getConnectionName();
-            $empRaw = (string)$empno;
-            $empNoZero = ltrim($empRaw, '0');
-            $empVariants = array_unique([
-                $empRaw,
-                (string)$employee->empno,
-                $empNoZero,
-                ltrim((string)$employee->empno, '0'),
-                '0' . $empNoZero,
-                '00' . $empNoZero
-            ]);
-            $locations = \DB::connection($connName)->table('employee_areas')->whereIn('empno', $empVariants)->pluck('location')->toArray();
+            $locations = \DB::connection($connName)->table('employee_areas')->whereIn('empno', $searchEmpnos)->pluck('location')->toArray();
         }
 
         return response()->json([
           'allow' => true,
           'session_token' => $sessionToken,
           'refresh_token' => $refreshToken, // Trả về cho React lưu 7 ngày
-          'role' => $employee->role ?? 'user',
           'role' => $employee->role ?? 'user',
           'locations' => $locations
         ]);
@@ -1030,14 +1056,12 @@ class cctvCtrl extends Controller
   {
     $this->cleanupStaleSessions(); // Dọn dẹp định kỳ mỗi khi có heartbeat gửi lên
     $empno = $req->input('empno');
-
-    // Tìm nhân viên (Flexible)
-    $employee = employeeStatusMdl::where('empno', $empno)->first();
-    if (!$employee && substr($empno, 0, 1) === '0') {
-      $employee = employeeStatusMdl::where('empno', ltrim($empno, '0'))->first();
-    } else if (!$employee && substr($empno, 0, 1) !== '0') {
-      $employee = employeeStatusMdl::where('empno', '0' . $empno)->first();
+    if (!$empno) {
+      return response()->json(['status' => 'error'], 404);
     }
+
+    $searchEmpnos = $this->resolveAllEmpnos($empno);
+    $employee = employeeStatusMdl::whereIn('empno', $searchEmpnos)->first();
 
     if ($employee) {
       $token = $req->input('session_token');
@@ -1068,20 +1092,14 @@ class cctvCtrl extends Controller
     $empno = $req->input('empno');
     $refreshToken = $req->input('refresh_token');
 
-    // Tìm nhân viên (Chỉ dựa trên empno và refresh_token để vượt qua bộ lọc của Brave/Chromium)
-    $employee = employeeStatusMdl::where('empno', $empno)
+    if (!$empno || !$refreshToken) {
+      return response()->json(['allow' => false, 'reason' => 'invalid_refresh_token'], 401);
+    }
+
+    $searchEmpnos = $this->resolveAllEmpnos($empno);
+    $employee = employeeStatusMdl::whereIn('empno', $searchEmpnos)
       ->where('refresh_token', $refreshToken)
       ->first();
-
-    if (!$employee && substr($empno, 0, 1) === '0') {
-      $employee = employeeStatusMdl::where('empno', ltrim($empno, '0'))
-        ->where('refresh_token', $refreshToken)
-        ->first();
-    } else if (!$employee && substr($empno, 0, 1) !== '0') {
-      $employee = employeeStatusMdl::where('empno', '0' . $empno)
-        ->where('refresh_token', $refreshToken)
-        ->first();
-    }
 
     // Kiểm tra xem refresh_token có còn hạn (7 ngày) không
     if ($employee) {
@@ -1126,14 +1144,12 @@ class cctvCtrl extends Controller
   public function logout(Request $req)
   {
     $empno = $req->input('empno');
-
-    // Tìm nhân viên (Flexible)
-    $employee = employeeStatusMdl::where('empno', $empno)->first();
-    if (!$employee && substr($empno, 0, 1) === '0') {
-      $employee = employeeStatusMdl::where('empno', ltrim($empno, '0'))->first();
-    } else if (!$employee && substr($empno, 0, 1) !== '0') {
-      $employee = employeeStatusMdl::where('empno', '0' . $empno)->first();
+    if (!$empno) {
+      return response()->json(['status' => 'error'], 404);
     }
+
+    $searchEmpnos = $this->resolveAllEmpnos($empno);
+    $employee = employeeStatusMdl::whereIn('empno', $searchEmpnos)->first();
 
     if ($employee) {
       $employee->isOnline = 0;
@@ -1674,27 +1690,12 @@ class cctvCtrl extends Controller
       
       if ($req->filled('empno')) {
           $empno = $req->input('empno');
-          $employee = \App\employeeStatusMdl::where('empno', $empno)->first();
-          
-          if (!$employee && substr($empno, 0, 1) === '0') {
-             $employee = \App\employeeStatusMdl::where('empno', ltrim($empno, '0'))->first();
-          } else if (!$employee && substr($empno, 0, 1) !== '0') {
-             $employee = \App\employeeStatusMdl::where('empno', '0' . $empno)->first();
-          }
+          $searchEmpnos = $this->resolveAllEmpnos($empno);
+          $employee = \App\employeeStatusMdl::whereIn('empno', $searchEmpnos)->first();
 
           if ($employee && isset($employee->role) && $employee->role === 'area_manager') {
               $connName = $employee->getConnectionName();
-              $empRaw = (string)$empno;
-              $empNoZero = ltrim($empRaw, '0');
-              $empVariants = array_unique([
-                  $empRaw,
-                  (string)$employee->empno,
-                  $empNoZero,
-                  ltrim((string)$employee->empno, '0'),
-                  '0' . $empNoZero,
-                  '00' . $empNoZero
-              ]);
-              $locations = \DB::connection($connName)->table('employee_areas')->whereIn('empno', $empVariants)->pluck('location')->toArray();
+              $locations = \DB::connection($connName)->table('employee_areas')->whereIn('empno', $searchEmpnos)->pluck('location')->toArray();
               
               if (!empty($locations)) {
                   // Optimization: Pre-fetch matching cameras from cctv_tbl using extractLocationNames
@@ -2093,7 +2094,11 @@ class cctvCtrl extends Controller
       }
 
       foreach ($users as $user) {
-          $user->locations = isset($areasMap[$user->empno]) ? array_unique($areasMap[$user->empno]) : [];
+          $userLocs = isset($areasMap[$user->empno]) ? $areasMap[$user->empno] : [];
+          if (!empty($user->group_empno) && isset($areasMap[$user->group_empno])) {
+              $userLocs = array_merge($userLocs, $areasMap[$user->group_empno]);
+          }
+          $user->locations = array_values(array_unique($userLocs));
       }
 
       // Fetch employee info for names and depts
@@ -2175,16 +2180,8 @@ class cctvCtrl extends Controller
           return response()->json(['ret_code' => 1, 'msg' => 'Thiếu thông tin mã thẻ']);
       }
 
-      // Tìm user hiện có (thử cả trường hợp có số 0 và không có số 0 ở đầu)
-      $user = \App\employeeStatusMdl::where('empno', $empno)->first();
-      
-      if (!$user && substr($empno, 0, 1) === '0') {
-          $empnoNoZero = ltrim($empno, '0');
-          $user = \App\employeeStatusMdl::where('empno', $empnoNoZero)->first();
-      } else if (!$user && substr($empno, 0, 1) !== '0') {
-          $empnoWithZero = '0' . $empno;
-          $user = \App\employeeStatusMdl::where('empno', $empnoWithZero)->first();
-      }
+      $searchEmpnos = $this->resolveAllEmpnos($empno);
+      $user = \App\employeeStatusMdl::whereIn('empno', $searchEmpnos)->first();
 
       if (!$user) {
           $user = new \App\employeeStatusMdl();
@@ -2198,7 +2195,7 @@ class cctvCtrl extends Controller
 
       // Update locations
       $connName = $user->getConnectionName();
-      \DB::connection($connName)->table('employee_areas')->where('empno', $empno)->delete();
+      \DB::connection($connName)->table('employee_areas')->whereIn('empno', $searchEmpnos)->delete();
       
       if ($role === 'area_manager' && is_array($locations) && count($locations) > 0) {
           $insertData = [];
@@ -2224,10 +2221,12 @@ class cctvCtrl extends Controller
           return response()->json(['ret_code' => 1, 'msg' => 'Thiếu thông tin mã thẻ']);
       }
 
-      $user = \App\employeeStatusMdl::where('empno', $empno)->first();
+      $searchEmpnos = $this->resolveAllEmpnos($empno);
+      $user = \App\employeeStatusMdl::whereIn('empno', $searchEmpnos)->first();
+
       if ($user) {
           $connName = $user->getConnectionName();
-          \DB::connection($connName)->table('employee_areas')->where('empno', $empno)->delete();
+          \DB::connection($connName)->table('employee_areas')->whereIn('empno', $searchEmpnos)->delete();
           $user->delete();
       }
 
