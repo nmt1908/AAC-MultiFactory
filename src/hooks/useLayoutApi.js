@@ -1,8 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { currentConfig } from '../config/factoryConfig';
 
-const CCTV_API_BASE = currentConfig.apiBase;
-
 const DEFAULT_RANGES = {
     upper: 100,
     lower: 100,
@@ -75,7 +73,7 @@ export function useLayoutApi(role) {
     const fetchLayout = useCallback(async () => {
         setLoading(true);
         try {
-            const res = await fetch(`${CCTV_API_BASE}/layout/get?role=${role || ''}`, {
+            const res = await fetch(`${currentConfig.apiBase}/layout/get?role=${role || ''}`, {
                 method: 'GET',
             });
 
@@ -125,7 +123,7 @@ export function useLayoutApi(role) {
                 .filter((cam) => cam.code && cam.code.trim() && !cam.isSensor)
                 .map(mapCameraToPayload);
 
-            const res = await fetch(`${CCTV_API_BASE}/layout/save`, {
+            const res = await fetch(`${currentConfig.apiBase}/layout/save`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -153,7 +151,7 @@ export function useLayoutApi(role) {
 
     const deleteCamera = useCallback(async (cameraCode) => {
         try {
-            const res = await fetch(`${CCTV_API_BASE}/layout/delete`, {
+            const res = await fetch(`${currentConfig.apiBase}/layout/delete`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -179,7 +177,7 @@ export function useLayoutApi(role) {
 
     const deleteSensor = useCallback(async (deviceId) => {
         try {
-            const res = await fetch(`${CCTV_API_BASE}/layout/deleteSensor`, {
+            const res = await fetch(`${currentConfig.apiBase}/layout/deleteSensor`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

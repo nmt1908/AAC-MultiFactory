@@ -1,8 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { currentConfig } from '../config/factoryConfig';
 
-const CCTV_API_BASE = currentConfig.apiBase;
-const WARNING_IMAGE_BASE = currentConfig.storageBase;
 const WARNING_WINDOW_SECONDS = 4 * 60 * 60; // 4 hours
 const POLLING_INTERVAL = 5000; // 5 seconds
 
@@ -22,7 +20,7 @@ export function useAlertsApi(role, editMode, viewCamera, viewedAlert, onPanelSta
     useEffect(() => {
         const fetchAlerts = async () => {
             try {
-                const res = await fetch(`${CCTV_API_BASE}/warning/recent?role=${role || ''}`, {
+                const res = await fetch(`${currentConfig.apiBase}/warning/recent?role=${role || ''}`, {
                     method: 'GET',
                 });
 
@@ -54,10 +52,10 @@ export function useAlertsApi(role, editMode, viewCamera, viewedAlert, onPanelSta
                         ...ev,
                         thumbUrl:
                             showThumb && ev.thumbshot_url
-                                ? `${WARNING_IMAGE_BASE}${ev.thumbshot_url}`
+                                ? `${currentConfig.storageBase}${ev.thumbshot_url}`
                                 : null,
                         fullUrl: ev.fullshot_url
-                            ? `${WARNING_IMAGE_BASE}${ev.fullshot_url}`
+                            ? `${currentConfig.storageBase}${ev.fullshot_url}`
                             : null,
                     };
                 });

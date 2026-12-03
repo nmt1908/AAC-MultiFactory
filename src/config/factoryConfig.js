@@ -8,15 +8,77 @@ import mapCHTang3QC from '../assets/images/LayoutCHLau3.png';
 import mapCHTang4 from '../assets/images/CH_Tang4.png';
 import mapCHTang5 from '../assets/images/CH_Tang5.png';
 
+const VG_DOMAIN_HOST = 'gmo021.cansportsvg.com';
+const VG_FALLBACK_IP_HOST = '10.1.16.89';
+const VG_ORIGIN_STORAGE_KEY = 'vg_active_api_origin';
+
+function getCurrentProtocol() {
+    if (typeof window !== 'undefined' && window.location?.protocol === 'https:') {
+        return 'https:';
+    }
+    return 'http:';
+}
+
+function getAllowedVgOrigins(protocol) {
+    return new Set([
+        `${protocol}//${VG_FALLBACK_IP_HOST}`,
+        `${protocol}//${VG_DOMAIN_HOST}`,
+    ]);
+}
+
+function resolveVgOrigin() {
+    if (import.meta.env.VITE_API_ORIGIN) {
+        return import.meta.env.VITE_API_ORIGIN.replace(/\/+$/, '');
+    }
+    const protocol = getCurrentProtocol();
+    if (typeof window !== 'undefined' && window.location) {
+        try {
+            const cachedOrigin = sessionStorage.getItem(VG_ORIGIN_STORAGE_KEY);
+            if (cachedOrigin && getAllowedVgOrigins(protocol).has(cachedOrigin)) {
+                return cachedOrigin;
+            }
+        } catch {
+            // sessionStorage unavailable
+        }
+
+        const { hostname, port, origin } = window.location;
+        const isStandardPort = port === '' || port === '80' || port === '443';
+        // Nếu truy cập trực tiếp từ server production VG (IP nội bộ 10.1.16.89 hoặc domain cansportsvg.com),
+        // dùng luôn origin hiện tại (same-origin) để tránh lỗi DNS nội bộ, CORS và HTTPS Mixed Content.
+        if (
+            isStandardPort &&
+            (hostname === VG_FALLBACK_IP_HOST ||
+                hostname === 'cansportsvg.com' ||
+                hostname.endsWith('.cansportsvg.com'))
+        ) {
+            return origin;
+        }
+    }
+    // Local dev/preview hoặc truy cập từ host khác -> ưu tiên IP nội bộ để không phụ thuộc DNS public
+    return `${protocol}//${VG_FALLBACK_IP_HOST}`;
+}
+
+function buildVgFallbackOrigins(primaryOrigin) {
+    const protocol = getCurrentProtocol();
+    const ipOrigin = `${protocol}//${VG_FALLBACK_IP_HOST}`;
+    const domainOrigin = `${protocol}//${VG_DOMAIN_HOST}`;
+    return [...new Set([primaryOrigin, ipOrigin, domainOrigin].filter(Boolean))];
+}
+
+const vgOrigin = resolveVgOrigin();
+
 const configs = {
     vg: {
         name: 'Nhà máy VG',
-        apiBase: 'http://gmo021.cansportsvg.com/api/cctv',
+        apiOrigin: vgOrigin,
+        fallbackOrigins: buildVgFallbackOrigins(vgOrigin),
+        loginPath: '/api/global-user/login',
+        apiBase: `${vgOrigin}/api/cctv`,
         snapshotBase: 'http://10.13.34.154:8001/api/cctv/proxy/snapshot',
         sensorApiBase: 'http://10.13.34.166:4002/external/recent-readings',
         sensorConfigBase: 'http://10.13.34.166:4002/external/sensor-configs',
         sensorWsBase: 'ws://10.13.34.166:4002/external/ws',
-        storageBase: 'http://gmo021.cansportsvg.com/api/storage/app/cctv/',
+        storageBase: `${vgOrigin}/api/storage/app/cctv/`,
         mapImage: mapVG,
         aspectRatio: "9187 / 4448",
         useSidePanelMargin: true,
@@ -28,6 +90,9 @@ const configs = {
     },
     ch: {
         name: 'Nhà máy CH',
+        apiOrigin: 'http://10.1.1.101:8001',
+        fallbackOrigins: ['http://10.1.1.101:8001'],
+        loginPath: '/api/cctv/ch-login-aac',
         apiBase: 'http://10.1.1.101:8001/api/cctv',
         snapshotBase: 'http://10.1.1.101:8001/api/cctv/snapshot',
         sensorApiBase: 'http://10.1.1.250:4002/external/recent-readings',
@@ -50,6 +115,22 @@ const configs = {
     },
 };
 
-const factoryId = import.meta.env.VITE_FACTORY_ID || 'vg';
-const selectedConfig = configs[factoryId] || configs.vg;
+const rawFactoryId = (import.meta.env.VITE_FACTORY_ID || 'vg').toLowerCase();
+const factoryId = configs[rawFactoryId] ? rawFactoryId : 'vg';
+const selectedConfig = configs[factoryId];
 export const currentConfig = { ...selectedConfig, factoryId };
+
+export function setActiveApiOrigin(origin) {
+    if (currentConfig.factoryId !== 'vg' || !origin) return;
+    const cleanOrigin = origin.replace(/\/+$/, '');
+    if (currentConfig.apiOrigin === cleanOrigin) return;
+    currentConfig.apiOrigin = cleanOrigin;
+    currentConfig.apiBase = `${cleanOrigin}/api/cctv`;
+    currentConfig.storageBase = `${cleanOrigin}/api/storage/app/cctv/`;
+    currentConfig.fallbackOrigins = buildVgFallbackOrigins(cleanOrigin);
+    try {
+        sessionStorage.setItem(VG_ORIGIN_STORAGE_KEY, cleanOrigin);
+    } catch {
+        // Ignore sessionStorage errors in restricted browsers
+    }
+}

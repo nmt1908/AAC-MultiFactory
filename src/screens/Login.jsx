@@ -1,18 +1,30 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { FaUser, FaLock } from "react-icons/fa";
 import { currentConfig } from "../config/factoryConfig";
 import { useEmployeeAccess } from "../hooks/useEmployeeAccess";
 import { getBrowserFingerprint } from "../utils/fingerprint";
+import { buildApiCandidates, fetchWithFallback, formatAttemptsLog } from "../utils/authFetch";
 import backgroundWithOutLogo from "../assets/images/backgroundWithOutLogo.png";
 
 
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
-const LOGIN_API = currentConfig.factoryId === 'vg'
-    ? "http://gmo021.cansportsvg.com/api/global-user/login"
-    : `${currentConfig.apiBase}/ch-login-aac`;
+function getInitialLoginError() {
+    if (typeof window === 'undefined') return "";
+    const query = new URLSearchParams(window.location.search);
+    const storedReason = sessionStorage.getItem("loginErrorReason");
+    const reason = query.get('reason') || (window.location.hash.includes('reason=') ? window.location.hash.split('reason=')[1] : (storedReason || ""));
+
+    if (reason === 'kicked' || reason === 'concurrent_login') {
+        return "Tài khoản của bạn vừa đăng nhập ở một thiết bị khác. Bạn đã bị đăng xuất để bảo mật.";
+    }
+    if (reason === 'refresh_token_expired' || reason === 'expired') {
+        return "Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.";
+    }
+    return "";
+}
 
 export default function Login() {
     const { login } = useAuth();
@@ -25,32 +37,30 @@ export default function Login() {
     const [password, setPassword] = useState("");
     const [rememberMe, setRememberMe] = useState(true); // Mặc định bật Remember Me (7 ngày)
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
+    const [error, setError] = useState(getInitialLoginError);
+    const [errorDetail, setErrorDetail] = useState("");
+    const [copiedLog, setCopiedLog] = useState(false);
     const [fingerprint, setFingerprint] = useState("");
+    const copyTimerRef = useRef(null);
 
-    // Kiểm tra lý do bị đá (nếu có) từ App.jsx hoặc sessionStorage (bền vững qua F5)
+    // Lấy vân tay trình duyệt & xóa mã lý do đã đọc trong sessionStorage
     useEffect(() => {
         getBrowserFingerprint().then(uid => setFingerprint(uid));
 
-        const query = new URLSearchParams(window.location.search);
-        const storedReason = sessionStorage.getItem("loginErrorReason");
-        const reason = query.get('reason') || (window.location.hash.includes('reason=') ? window.location.hash.split('reason=')[1] : (storedReason || ""));
-
-        if (reason === 'kicked' || reason === 'concurrent_login') {
-            setError("Tài khoản của bạn vừa đăng nhập ở một thiết bị khác. Bạn đã bị đăng xuất để bảo mật.");
-        } else if (reason === 'refresh_token_expired' || reason === 'expired') {
-            setError("Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.");
-        }
-
-        // Xóa mã lỗi trong sessionStorage để không bị hiện lại sau khi đăng nhập thành công sau này
-        if (storedReason) {
+        if (sessionStorage.getItem("loginErrorReason")) {
             sessionStorage.removeItem("loginErrorReason");
         }
+
+        return () => {
+            if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        };
     }, []);
 
     // Extract login logic to a separate function
     const handleLogin = async (loginUser, loginPass) => {
         setError("");
+        setErrorDetail("");
+        setCopiedLog(false);
 
         // Validation
         if (!loginUser.trim()) {
@@ -64,35 +74,116 @@ export default function Login() {
 
         setLoading(true);
 
+        const loginCandidates = buildApiCandidates(currentConfig.loginPath);
+
         try {
-            const response = await fetch(LOGIN_API, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    username: loginUser.trim(),
-                    password: loginPass.trim(),
-                }),
+            console.info("[Login] Starting login flow", {
+                username: loginUser.trim(),
+                factoryId: currentConfig.factoryId,
+                pageUrl: window.location.href,
+                candidates: loginCandidates.map(c => c.url),
             });
 
+            const { response, usedUrl, durationMs, usedFallback, attempts } = await fetchWithFallback(
+                loginCandidates,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        username: loginUser.trim(),
+                        password: loginPass.trim(),
+                    }),
+                },
+                { stepName: "LOGIN_API", timeoutMs: 12000 }
+            );
+
+            const contentType = response.headers.get("content-type") || "unknown";
             const text = await response.text();
-            let data;
-            try {
-                // If text doesn't look like JSON, don't even try to parse
-                const trimmed = text.trim();
-                if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) {
-                    throw new Error("Non-JSON response");
-                }
-                data = JSON.parse(text);
-            } catch (e) {
-                // API returned non-JSON (e.g. "wrong") -> Treat as Invalid Credentials
-                console.warn("Login response was not JSON:", text);
+            const trimmed = text.trim();
+            const priorAttemptsSection =
+                attempts.length > 0
+                    ? `\n\n--- Các lần thử trước đó đã thất bại ---\n${formatAttemptsLog("LOGIN_API_PRIOR", attempts)}`
+                    : "";
+
+            // Kiểm tra trạng thái từ chối dạng chuỗi thuần trước (tương thích cả VG 200 & CH 400/401)
+            if (trimmed === "wrong") {
+                console.warn("[Login] Invalid credentials (server returned 'wrong')", {
+                    url: usedUrl,
+                    status: response.status,
+                    username: loginUser.trim(),
+                });
                 throw new Error(t("login.errors.invalidCredentials"));
             }
 
+            if (trimmed === "disable") {
+                console.warn("[Login] User account is disabled (server returned 'disable')", {
+                    url: usedUrl,
+                    status: response.status,
+                    username: loginUser.trim(),
+                });
+                throw new Error("Tài khoản đã bị vô hiệu hóa (disable). Vui lòng liên hệ quản trị viên.");
+            }
+
             if (!response.ok) {
-                throw new Error(data.message || t("login.errors.invalidCredentials"));
+                let serverMsg = "";
+                try {
+                    const parsedErr = JSON.parse(trimmed);
+                    serverMsg = parsedErr?.message || parsedErr?.error || "";
+                } catch {
+                    serverMsg = "";
+                }
+
+                if (serverMsg.toLowerCase() === "wrong") {
+                    throw new Error(t("login.errors.invalidCredentials"));
+                }
+                if (serverMsg.toLowerCase() === "disable") {
+                    throw new Error("Tài khoản đã bị vô hiệu hóa (disable). Vui lòng liên hệ quản trị viên.");
+                }
+
+                const httpDetails = [
+                    `Step: LOGIN_API (HTTP Error)`,
+                    `URL: ${usedUrl}${usedFallback ? " (fallback)" : ""}`,
+                    `Status: HTTP ${response.status} ${response.statusText}`,
+                    `Content-Type: ${contentType}`,
+                    `Duration: ${durationMs}ms`,
+                    `Page: ${window.location.href}`,
+                    `Body snippet: ${trimmed.slice(0, 400) || "(empty)"}`,
+                ].join("\n") + priorAttemptsSection;
+                console.error("[Login] HTTP error response:\n" + httpDetails);
+                const httpErr = new Error(
+                    serverMsg || `Lỗi máy chủ đăng nhập (HTTP ${response.status} ${response.statusText})`
+                );
+                httpErr.detailsText = httpDetails;
+                throw httpErr;
+            }
+
+            let data;
+            try {
+                if (!trimmed.startsWith('{')) {
+                    throw new Error("Non-JSON object response");
+                }
+                data = JSON.parse(trimmed);
+                if (!data || typeof data !== 'object' || Array.isArray(data)) {
+                    throw new Error("Unexpected JSON payload structure");
+                }
+            } catch (parseErr) {
+                const parseDetails = [
+                    `Step: LOGIN_API (Invalid JSON)`,
+                    `URL: ${usedUrl}${usedFallback ? " (fallback)" : ""}`,
+                    `Status: HTTP ${response.status} ${response.statusText}`,
+                    `Content-Type: ${contentType}`,
+                    `Duration: ${durationMs}ms`,
+                    `ParseError: ${parseErr.message}`,
+                    `Body snippet: ${trimmed.slice(0, 400) || "(empty)"}`,
+                ].join("\n") + priorAttemptsSection;
+                console.error("[Login] Response was not valid JSON:\n" + parseDetails);
+                const invalidErr = new Error(
+                    `Phản hồi đăng nhập không hợp lệ từ máy chủ (HTTP ${response.status})`
+                );
+                invalidErr.detailsText = parseDetails;
+                throw invalidErr;
             }
 
             // Extract user data from API response
@@ -116,7 +207,7 @@ export default function Login() {
                 userData.locations = accessResult.locations || [];
                 userData.token = accessResult.session_token || userData.token;
                 userData.refreshToken = accessResult.refresh_token; // Lưu mã refresh (7 ngày)
-                userData.fingerprint = fingerprint; 
+                userData.fingerprint = fingerprint;
             }
 
             if (!accessResult.allow) {
@@ -124,7 +215,6 @@ export default function Login() {
                 if (accessResult.reason === 'concurrent_login') {
                     const ip = accessResult.detected_ip || '127.0.0.1';
                     setError(`Tài khoản đang đăng nhập tại IP: ${ip}.\nVui lòng đăng xuất ở thiết bị khác và thử lại.`);
-                    setLoading(false);
                     return;
                 }
 
@@ -153,10 +243,61 @@ export default function Login() {
             const from = location.state?.from?.pathname || (userData.role === 'area_manager' ? '/manage' : '/home');
             navigate(from, { replace: true });
         } catch (err) {
-            console.error("Login error:", err);
-            setError(err.message || t("login.errors.networkError"));
+            console.error("[Login] Login flow failed:", {
+                name: err?.name,
+                message: err?.message,
+                stepName: err?.stepName || "LOGIN",
+                isNetworkError: Boolean(err?.isNetworkError),
+                attempts: err?.attempts || null,
+                detailsText: err?.detailsText || null,
+                pageUrl: window.location.href,
+                factoryId: currentConfig.factoryId,
+                apiBase: currentConfig.apiBase,
+                online: navigator.onLine,
+            });
+            setError(err?.message || t("login.errors.networkError"));
+            if (err?.detailsText) {
+                setErrorDetail(err.detailsText);
+            }
         } finally {
             setLoading(false);
+        }
+    };
+
+    const markCopied = () => {
+        setCopiedLog(true);
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = setTimeout(() => setCopiedLog(false), 2000);
+    };
+
+    const handleCopyErrorDetail = async () => {
+        if (!errorDetail) return;
+        try {
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(errorDetail);
+                markCopied();
+                return;
+            }
+            throw new Error("Clipboard API unavailable");
+        } catch {
+            // Clipboard API có thể bị hạn chế trên HTTP nội bộ -> fallback off-screen textarea
+            const ta = document.createElement("textarea");
+            ta.value = errorDetail;
+            ta.setAttribute("readonly", "");
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            ta.style.left = "-9999px";
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                if (document.execCommand("copy")) {
+                    markCopied();
+                }
+            } catch {
+                // Ignore copy failure on restricted browser
+            } finally {
+                document.body.removeChild(ta);
+            }
         }
     };
 
@@ -169,7 +310,7 @@ export default function Login() {
     };
 
     return (
-        <div className="w-screen h-screen flex items-center justify-center overflow-hidden">
+        <div className="relative w-screen min-h-screen flex items-center justify-center overflow-y-auto py-4">
             {/* Background image */}
             <div
                 className="absolute inset-0 overflow-hidden"
@@ -196,8 +337,27 @@ export default function Login() {
 
                 {/* Error Message */}
                 {error && (
-                    <div className="mb-6 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700 text-center">
-                        {error}
+                    <div className="mb-6 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+                        <div className="text-center whitespace-pre-line font-medium">{error}</div>
+                        {errorDetail && (
+                            <details className="mt-2.5 text-left border-t border-red-200 pt-2">
+                                <summary className="cursor-pointer text-xs font-semibold text-red-800 hover:underline select-none">
+                                    Xem chi tiết lỗi kỹ thuật (Debug Log)
+                                </summary>
+                                <div className="mt-2 flex justify-end">
+                                    <button
+                                        type="button"
+                                        onClick={handleCopyErrorDetail}
+                                        className="px-2 py-1 text-[11px] font-medium rounded bg-red-100 hover:bg-red-200 text-red-800 transition-colors"
+                                    >
+                                        {copiedLog ? "Đã copy log!" : "Copy log"}
+                                    </button>
+                                </div>
+                                <pre className="mt-1.5 p-2 bg-white/80 border border-red-200 rounded text-[11px] leading-relaxed text-slate-700 font-mono whitespace-pre-wrap break-all max-h-40 overflow-y-auto">
+                                    {errorDetail}
+                                </pre>
+                            </details>
+                        )}
                     </div>
                 )}
 

@@ -3,7 +3,6 @@ import { currentConfig } from '../config/factoryConfig';
 
 const SENSOR_API_BASE = currentConfig.sensorApiBase;
 const SENSOR_CONFIG_BASE = currentConfig.sensorConfigBase;
-const CCTV_API_BASE = currentConfig.apiBase;
 
 // Helper: map sensor to payload
 function mapSensorToPayload(cam) {
@@ -115,7 +114,7 @@ export function useSensorApi() {
                 .filter((cam) => cam.isSensor && cam.code && cam.code.trim())
                 .map(mapSensorToPayload);
 
-            const res = await fetch(`${CCTV_API_BASE}/layout/saveSensor`, {
+            const res = await fetch(`${currentConfig.apiBase}/layout/saveSensor`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ items: payload }),

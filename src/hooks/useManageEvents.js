@@ -1,8 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { currentConfig } from '../config/factoryConfig';
 
-const API_JSON_URL = `${currentConfig.apiBase}/getManageWarnings`;
-
 export function useManageEvents({ initialPage = 1, initialPerPage = 20, userData } = {}) {
     // Data State
     const [events, setEvents] = useState([]);
@@ -67,7 +65,7 @@ export function useManageEvents({ initialPage = 1, initialPerPage = 20, userData
             if (currentFilters.fromDate) body.from_date = currentFilters.fromDate;
             if (currentFilters.toDate) body.to_date = currentFilters.toDate;
 
-            const response = await fetch(API_JSON_URL, {
+            const response = await fetch(`${currentConfig.apiBase}/getManageWarnings`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

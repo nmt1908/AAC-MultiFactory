@@ -23,8 +23,6 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
-const WARNING_IMAGE_BASE = currentConfig.storageBase;
-
 export default function ManageEvents() {
     const { userData, logout } = useAuth();
     const navigate = useNavigate();
@@ -240,8 +238,8 @@ export default function ManageEvents() {
 
     const displayEvents = events.map(ev => ({
         ...ev,
-        get thumbUrl() { return ev.thumbshot_url ? `${WARNING_IMAGE_BASE}${ev.thumbshot_url}` : null; },
-        get fullUrl() { return ev.fullshot_url ? `${WARNING_IMAGE_BASE}${ev.fullshot_url}` : null; },
+        get thumbUrl() { return ev.thumbshot_url ? `${currentConfig.storageBase}${ev.thumbshot_url}` : null; },
+        get fullUrl() { return ev.fullshot_url ? `${currentConfig.storageBase}${ev.fullshot_url}` : null; },
     }));
 
     const getEventLabel = (eventCode) => {
