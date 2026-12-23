@@ -30,6 +30,13 @@ export function useUnmappedCameras() {
     const [error, setError] = useState(null);
 
     const fetchUnmapped = useCallback(async () => {
+        if (!currentConfig.apiBase) {
+            setAllCctv([]);
+            setTotalUnmapped(0);
+            setLoading(false);
+            setError(null);
+            return;
+        }
         setLoading(true);
         try {
             const res = await fetch(`${currentConfig.apiBase}/layout/unmapped`, {

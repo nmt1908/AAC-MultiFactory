@@ -1,11 +1,17 @@
 import React from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { currentConfig } from '../config/factoryConfig';
 import SplashScreen from '../screens/SplashScreen';
 
 export default function ProtectedRoute({ allowedRoles }) {
     const { isAuthenticated, isCheckingAuth, userData } = useAuth();
     const location = useLocation();
+
+    // Bỏ qua đăng nhập và phân quyền nếu nhà máy không bật auth (VD: SGC)
+    if (currentConfig.authEnabled === false) {
+        return <Outlet />;
+    }
 
     if (isCheckingAuth) {
         return <SplashScreen />;

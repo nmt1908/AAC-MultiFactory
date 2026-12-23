@@ -56,7 +56,7 @@
 /* Font chính toàn bộ app */
 html,
 body {
-  font-family: "Outfit", "Inter", sans-serif;
+  font-family: "Outfit", "Inter", "Noto Sans Khmer", "Khmer OS System", "Leelawadee UI", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

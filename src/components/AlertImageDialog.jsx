@@ -125,7 +125,13 @@ function AlertImageDialog({
 
     const alertTime = alert.created_unix
         ? new Date(alert.created_unix * 1000).toLocaleString(
-            i18n.language?.startsWith('en') ? 'en-US' : 'vi-VN'
+            i18n.language?.startsWith('km')
+                ? 'km-KH'
+                : i18n.language?.startsWith('en')
+                    ? 'en-US'
+                    : i18n.language?.startsWith('zh')
+                        ? 'zh-TW'
+                        : 'vi-VN'
         )
         : '—';
 

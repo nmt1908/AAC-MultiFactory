@@ -46,11 +46,14 @@ export default function ManageEvents() {
     const [reasonStatus, setReasonStatus] = useState(null);
     const [reasonText, setReasonText] = useState('');
 
-    const [activeTab, setActiveTab] = useState(userData?.role === 'area_manager' ? 'incident_reports' : 'events');
+    const isAreaManager = currentConfig.authEnabled !== false && userData?.role === 'area_manager';
+    const [activeTab, setActiveTab] = useState(isAreaManager ? 'incident_reports' : 'events');
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
-    const isAreaManager = userData?.role === 'area_manager';
+    const isSGC = currentConfig.factoryId === 'sgc';
+    const locationLangs = isSGC ? ['km', 'en', 'cn'] : ['vi', 'en', 'cn'];
+    const defaultLocationObj = isSGC ? { km: '', en: '', cn: '' } : { vi: '', en: '', cn: '' };
 
     const [manageCams, setManageCams] = useState([]);
     const [camsLoading, setCamsLoading] = useState(false);
@@ -62,7 +65,7 @@ export default function ManageEvents() {
         username: 'admin',
         password: '',
         threshold: 0.6,
-        location: { vi: '', en: '', cn: '' }
+        location: defaultLocationObj
     });
     const [updateStatus, setUpdateStatus] = useState({ type: '', message: '' });
     const [camSearchTerm, setCamSearchTerm] = useState('');
@@ -88,6 +91,11 @@ export default function ManageEvents() {
     };
 
     const fetchCams = async (page = 1) => {
+        if (!currentConfig.apiBase) {
+            setManageCams([]);
+            setCamsLoading(false);
+            return;
+        }
         setCamsLoading(true);
         try {
             const isVG = currentConfig.factoryId === 'vg';
@@ -142,6 +150,10 @@ export default function ManageEvents() {
     };
 
     const handleAddCam = async () => {
+        if (!currentConfig.apiBase) {
+            setUpdateStatus({ type: 'error', message: 'API server is not configured.' });
+            return;
+        }
         try {
             const response = await fetch(`${currentConfig.apiBase}/ai/add_camera`, {
                 method: 'POST',
@@ -164,7 +176,7 @@ export default function ManageEvents() {
                         username: 'admin',
                         password: '',
                         threshold: 0.6,
-                        location: { vi: '', en: '', cn: '' }
+                        location: defaultLocationObj
                     });
                 }, 1500);
             } else {
@@ -177,6 +189,10 @@ export default function ManageEvents() {
 
     const handleUpdateCam = async (e) => {
         e.preventDefault();
+        if (!currentConfig.apiBase) {
+            setUpdateStatus({ type: 'error', message: 'API server is not configured.' });
+            return;
+        }
         setUpdateStatus({ type: 'loading', message: 'Updating...' });
         try {
             const response = await fetch(`${currentConfig.apiBase}/ai/update_camera`, {
@@ -283,13 +299,15 @@ export default function ManageEvents() {
             const parsed = typeof loc === 'string' ? JSON.parse(loc) : loc;
             if (typeof parsed !== 'object' || parsed === null) return loc;
 
-            // Map i18n language to JSON keys (vi, en, cn)
-            let lang = i18n.language || 'vi';
+            // Map i18n language to JSON keys (km/vi, en, cn)
+            let lang = i18n.language || (isSGC ? 'km' : 'vi');
             if (lang.startsWith('zh')) lang = 'cn';
             else if (lang.startsWith('en')) lang = 'en';
+            else if (lang.startsWith('km')) lang = 'km';
             else if (lang.startsWith('vi')) lang = 'vi';
 
-            return parsed[lang] || parsed['vi'] || parsed['en'] || Object.values(parsed)[0] || loc;
+            const primaryFallback = isSGC ? parsed['km'] : parsed['vi'];
+            return parsed[lang] || primaryFallback || parsed['en'] || Object.values(parsed)[0] || loc;
         } catch (e) {
             return loc;
         }
@@ -1091,13 +1109,19 @@ export default function ManageEvents() {
                     /* AI Config Content */
                     <div className="flex-1 overflow-hidden relative bg-slate-100 p-4">
                         <div className="w-full h-full bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden relative">
-                            <iframe
-                                key={aiConfigKey}
-                                src={`ai_config.html?v=${aiConfigKey}&api_base=${encodeURIComponent(currentConfig.apiBase)}&camera_code=${encodeURIComponent(configuringAi?.code || '')}`}
-                                className="w-full h-full"
-                                title="CCTV AI Config"
-                                style={{ border: 'none' }}
-                            />
+                            {currentConfig.apiBase ? (
+                                <iframe
+                                    key={aiConfigKey}
+                                    src={`ai_config.html?v=${aiConfigKey}&api_base=${encodeURIComponent(currentConfig.apiBase)}&camera_code=${encodeURIComponent(configuringAi?.code || '')}`}
+                                    className="w-full h-full"
+                                    title="CCTV AI Config"
+                                    style={{ border: 'none' }}
+                                />
+                            ) : (
+                                <div className="w-full h-full flex items-center justify-center text-sm text-slate-400">
+                                    {t('manageEvents.apiNotConfigured')}
+                                </div>
+                            )}
                         </div>
                     </div>
                 ) : activeTab === 'incident_reports' ? (
@@ -1201,8 +1225,8 @@ export default function ManageEvents() {
                                             </div>
                                         </div>
                                         <div className="flex flex-col">
-                                            <span className="text-[10px] font-black text-slate-900 uppercase tracking-tight">Giám sát sức khỏe</span>
-                                            <span className="text-[9px] text-slate-400 font-bold">Tự động báo Mail nếu camera mất hình quá 1 phút</span>
+                                            <span className="text-[10px] font-black text-slate-900 uppercase tracking-tight">{t('manageEvents.healthMonitor')}</span>
+                                            <span className="text-[9px] text-slate-400 font-bold">{t('manageEvents.healthMonitorDesc')}</span>
                                         </div>
                                     </label>
                                 </div>
@@ -1210,7 +1234,7 @@ export default function ManageEvents() {
                                 <div>
                                     <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">{t('manageEvents.table.location')}</label>
                                     <div className="space-y-2">
-                                        {['vi', 'en', 'cn'].map(lang => (
+                                        {locationLangs.map(lang => (
                                             <div key={lang} className="flex items-center gap-2">
                                                 <span className="w-8 text-[10px] font-bold text-slate-300 uppercase">{lang}</span>
                                                 <input
@@ -1365,14 +1389,14 @@ export default function ManageEvents() {
                             </div>
 
                             <div className="border-t border-slate-100 pt-4">
-                                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3">Location</label>
+                                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3">{t('manageEvents.table.location')}</label>
                                 <div className="space-y-2">
-                                    {['vi', 'en', 'cn'].map(lang => (
+                                    {locationLangs.map(lang => (
                                         <div key={lang} className="flex items-center gap-2">
                                             <span className="w-8 text-[10px] font-bold text-slate-300 uppercase">{lang}</span>
                                             <input
                                                 type="text"
-                                                value={newCam.location[lang]}
+                                                value={newCam.location[lang] || ''}
                                                 onChange={(e) => {
                                                     const updatedLoc = { ...newCam.location, [lang]: e.target.value };
                                                     setNewCam({ ...newCam, location: updatedLoc });

@@ -8,7 +8,7 @@ const SENSOR_CONFIG_BASE = currentConfig.sensorConfigBase;
 function mapSensorToPayload(cam) {
     return {
         device_id: cam.code,
-        location: cam.location_json?.vi || cam.code,
+        location: cam.location_json?.km || cam.location_json?.vi || cam.location_json?.en || cam.code,
         x_percent: cam.x,
         y_percent: cam.y,
         sensor_type: cam.sensor_type || 'upper',
@@ -25,6 +25,12 @@ export function useSensorApi() {
     const [error, setError] = useState(null);
 
     const fetchSensorList = useCallback(async () => {
+        if (!SENSOR_API_BASE && !SENSOR_CONFIG_BASE) {
+            setSensorDetails([]);
+            setLoading(false);
+            setError(null);
+            return;
+        }
         setLoading(true);
         try {
             const [readingsRes, configsRes] = await Promise.all([
@@ -109,6 +115,9 @@ export function useSensorApi() {
     }, []);
 
     const saveSensorLayout = useCallback(async (sensorsToSave) => {
+        if (!currentConfig.apiBase) {
+            throw new Error('API server is not configured');
+        }
         try {
             const payload = sensorsToSave
                 .filter((cam) => cam.isSensor && cam.code && cam.code.trim())

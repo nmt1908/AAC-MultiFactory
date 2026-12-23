@@ -4,18 +4,29 @@ import { getBrowserFingerprint } from '../utils/fingerprint';
 import { useEmployeeAccess } from '../hooks/useEmployeeAccess';
 
 const AuthContext = createContext(null);
+const AUTH_ENABLED = currentConfig.authEnabled !== false;
+const GUEST_USER = {
+    name: currentConfig.name || 'Guest',
+    empno: '',
+    username: currentConfig.factoryId || 'guest',
+    token: 'guest',
+    is_manager: 1,
+    role: 'admin',
+};
 
 export const AuthProvider = ({ children }) => {
-    const [isAuthenticated, setIsAuthenticated] = useState(false);
-    const [isCheckingAuth, setIsCheckingAuth] = useState(true);
-    const [userData, setUserData] = useState(null);
+    const [isAuthenticated, setIsAuthenticated] = useState(!AUTH_ENABLED);
+    const [isCheckingAuth, setIsCheckingAuth] = useState(AUTH_ENABLED);
+    const [userData, setUserData] = useState(AUTH_ENABLED ? null : GUEST_USER);
     const [hasAccess, setHasAccess] = useState(true);
     const [fingerprint, setFingerprint] = useState("");
 
-    const { checkAccess, refreshAccess } = useEmployeeAccess();
+    const { refreshAccess } = useEmployeeAccess();
 
-    // Khởi tạo ứng dụng: Lấy vân tay & Auto-login
+    // Khởi tạo ứng dụng: Lấy vân tay & Auto-login (chỉ chạy khi bật đăng nhập)
     useEffect(() => {
+        if (!AUTH_ENABLED) return;
+
         const initAuth = async () => {
             try {
                 const uid = await getBrowserFingerprint();
@@ -47,12 +58,12 @@ export const AuthProvider = ({ children }) => {
         initAuth();
     }, []);
 
-    // Heartbeat: Giữ session sống (15s)
+    // Heartbeat: Giữ session sống (15s) - chỉ chạy khi bật đăng nhập và có apiBase
     useEffect(() => {
-        if (!isAuthenticated || !userData?.empno) return;
+        if (!AUTH_ENABLED || !currentConfig.apiBase || !isAuthenticated || !userData?.empno) return;
 
         const heartbeatInterval = setInterval(() => {
-            if (!userData?.empno || !userData?.token || !fingerprint) return;
+            if (!userData?.empno || !userData?.token || !fingerprint || !currentConfig.apiBase) return;
 
             fetch(`${currentConfig.apiBase}/heartbeat`, {
                 method: 'POST',
@@ -64,27 +75,8 @@ export const AuthProvider = ({ children }) => {
                 })
             })
             .then(res => res.json())
-            .then(data => {
+            .then(() => {
                 // Theo yêu cầu: Tạm thời tắt logic tự động kick ra khi có session_mismatch (đăng nhập nhiều nơi)
-                /*
-                if (data.status === 'ignored' && data.reason === 'session_mismatch') {
-                    const storedUser = localStorage.getItem("userData") || sessionStorage.getItem("userData");
-                    if (storedUser) {
-                        const user = JSON.parse(storedUser);
-                        refreshAccess(user.empno, user.refreshToken, fingerprint).then(result => {
-                            if (result.allow) {
-                                const updatedUser = { ...user, token: result.session_token };
-                                setUserData(updatedUser);
-                                localStorage.setItem("userData", JSON.stringify(updatedUser));
-                            } else {
-                                handleLogout(false, 'kicked');
-                            }
-                        }).catch(() => handleLogout(false, 'kicked'));
-                    } else {
-                        handleLogout(false, 'kicked');
-                    }
-                }
-                */
             })
             .catch(err => console.error("Heartbeat failed", err));
         }, 15 * 1000);
@@ -99,7 +91,8 @@ export const AuthProvider = ({ children }) => {
     };
 
     const handleLogout = async (notifyServer = true, reason = '') => {
-        if (notifyServer && userData?.empno) {
+        if (!AUTH_ENABLED) return;
+        if (notifyServer && userData?.empno && currentConfig.apiBase) {
             try {
                 await fetch(`${currentConfig.apiBase}/logout`, {
                     method: 'POST',

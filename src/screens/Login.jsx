@@ -5,6 +5,7 @@ import { currentConfig } from "../config/factoryConfig";
 import { useEmployeeAccess } from "../hooks/useEmployeeAccess";
 import { getBrowserFingerprint } from "../utils/fingerprint";
 import { buildApiCandidates, fetchWithFallback, formatAttemptsLog } from "../utils/authFetch";
+import LanguageSwitcher from "../components/LanguageSwitcher";
 import backgroundWithOutLogo from "../assets/images/backgroundWithOutLogo.png";
 
 
@@ -30,7 +31,7 @@ export default function Login() {
     const { login } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
-    const { t } = useTranslation("common");
+    const { t, i18n } = useTranslation("common");
     const { checkAccess } = useEmployeeAccess();
 
     const [username, setUsername] = useState("");
@@ -311,6 +312,11 @@ export default function Login() {
 
     return (
         <div className="relative w-screen min-h-screen flex items-center justify-center overflow-y-auto py-4">
+            {/* Language Switcher on Login */}
+            <div className="absolute top-4 right-6 z-20">
+                <LanguageSwitcher onChangeLanguage={(lng) => i18n.changeLanguage(lng)} />
+            </div>
+
             {/* Background image */}
             <div
                 className="absolute inset-0 overflow-hidden"

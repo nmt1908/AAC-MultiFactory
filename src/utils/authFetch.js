@@ -134,11 +134,16 @@ export async function fetchWithFallback(candidates, fetchOptions = {}, meta = {}
                 usedFallback: i > 0,
             });
 
-            // Chỉ chuyển active VG origin khi fallback trả về phản hồi từ backend sống (tránh proxy 404/407/5xx)
+            // Chỉ chuyển active origin (VG/SGC) khi fallback trả về phản hồi từ backend sống (tránh proxy 404/407/5xx)
             const isLiveBackendResponse =
                 response.status < 500 && response.status !== 404 && response.status !== 407;
-            if (i > 0 && origin && currentConfig.factoryId === 'vg' && isLiveBackendResponse) {
-                console.warn(`[AuthFetch][${stepName}] Switched active VG API origin -> ${origin}`);
+            if (
+                i > 0 &&
+                origin &&
+                (currentConfig.factoryId === 'vg' || currentConfig.factoryId === 'sgc') &&
+                isLiveBackendResponse
+            ) {
+                console.warn(`[AuthFetch][${stepName}] Switched active ${currentConfig.factoryId.toUpperCase()} API origin -> ${origin}`);
                 setActiveApiOrigin(origin);
             }
 

@@ -17,12 +17,17 @@ import { currentConfig } from '../config/factoryConfig';
  * @param {Function} props.onLogout - callback when user logs out
  */
 function TopBar({ editMode, onToggleEditMode, onChangeLanguage, onManageClick, userData, onLogout }) {
-    // CH sử dụng is_manager, VG không dùng
-    const isCHManager = currentConfig.factoryId !== 'vg' && (Number(userData?.is_manager) === 1 || userData?.is_manager === true);
+    const authEnabled = currentConfig.authEnabled !== false;
+    const isSimpleAuth = Boolean(currentConfig.simpleAuth);
+
+    // CH sử dụng is_manager, VG không dùng; SGC đăng nhập đơn giản (không phân quyền phức tạp)
+    const isCHManager = authEnabled && currentConfig.factoryId !== 'vg' && (Number(userData?.is_manager) === 1 || userData?.is_manager === true);
 
     // Quyền cao nhất (có thể edit map và manage)
-    const isAdmin = userData?.role === 'admin' || 
-                    userData?.role === 'product_security' || 
+    const isAdmin = !authEnabled ||
+                    isSimpleAuth ||
+                    userData?.role === 'admin' ||
+                    userData?.role === 'product_security' ||
                     isCHManager;
 
     // Quyền chỉ vào màn hình manage
@@ -35,7 +40,7 @@ function TopBar({ editMode, onToggleEditMode, onChangeLanguage, onManageClick, u
             {/* Only show Edit/Manage buttons depending on role */}
             {canManage && <ManageButton onClick={onManageClick} />}
             {isAdmin && <EditModeButton editMode={editMode} onToggle={onToggleEditMode} />}
-            <UserProfileMenu userData={userData} onLogout={onLogout} />
+            {authEnabled && <UserProfileMenu userData={userData} onLogout={onLogout} />}
         </div>
     );
 }

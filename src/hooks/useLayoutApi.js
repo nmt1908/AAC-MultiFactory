@@ -71,6 +71,12 @@ export function useLayoutApi(role) {
     const [error, setError] = useState(null);
 
     const fetchLayout = useCallback(async () => {
+        if (!currentConfig.apiBase) {
+            setCameras([]);
+            setLoading(false);
+            setError(null);
+            return;
+        }
         setLoading(true);
         try {
             const res = await fetch(`${currentConfig.apiBase}/layout/get?role=${role || ''}`, {
@@ -118,6 +124,9 @@ export function useLayoutApi(role) {
     }, [role]);
 
     const saveLayout = useCallback(async (camerasToSave) => {
+        if (!currentConfig.apiBase) {
+            throw new Error('API server is not configured');
+        }
         try {
             const payload = camerasToSave
                 .filter((cam) => cam.code && cam.code.trim() && !cam.isSensor)
@@ -150,6 +159,9 @@ export function useLayoutApi(role) {
     }, []);
 
     const deleteCamera = useCallback(async (cameraCode) => {
+        if (!currentConfig.apiBase) {
+            throw new Error('API server is not configured');
+        }
         try {
             const res = await fetch(`${currentConfig.apiBase}/layout/delete`, {
                 method: 'POST',
@@ -176,6 +188,9 @@ export function useLayoutApi(role) {
     }, []);
 
     const deleteSensor = useCallback(async (deviceId) => {
+        if (!currentConfig.apiBase) {
+            throw new Error('API server is not configured');
+        }
         try {
             const res = await fetch(`${currentConfig.apiBase}/layout/deleteSensor`, {
                 method: 'POST',

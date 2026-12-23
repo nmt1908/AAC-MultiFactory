@@ -200,11 +200,13 @@ export default function RightPanel({
   const renderUnmappedSection = () => {
     if (!editMode) return null;
 
-    const langKey = i18n.language?.startsWith("vi")
-      ? "vi"
-      : i18n.language?.startsWith("en")
-        ? "en"
-        : "cn";
+    const langKey = i18n.language?.startsWith("km")
+      ? "km"
+      : i18n.language?.startsWith("vi")
+        ? "vi"
+        : i18n.language?.startsWith("en")
+          ? "en"
+          : "cn";
 
     return (
       <div className="mt-4 pt-3 border-t border-slate-200 flex flex-col min-h-0">
@@ -531,11 +533,13 @@ export default function RightPanel({
   // ====== CAMERA INFO ONLY (viewCamera != null) ======
   const renderCameraInfoOnly = () => {
     const cam = viewCamera;
-    const langKey = i18n.language?.startsWith("vi")
-      ? "vi"
-      : i18n.language?.startsWith("en")
-        ? "en"
-        : "cn";
+    const langKey = i18n.language?.startsWith("km")
+      ? "km"
+      : i18n.language?.startsWith("vi")
+        ? "vi"
+        : i18n.language?.startsWith("en")
+          ? "en"
+          : "cn";
 
     if (!cam) {
       return (
@@ -715,35 +719,54 @@ export default function RightPanel({
           <p className="text-xs font-semibold text-slate-600">{t("panel.typeLabel")}</p>
           <div className="flex flex-wrap gap-2">
             {editSubMode === "camera" ? (
-              <>
-                <p className="w-full text-[10px] font-bold text-slate-400 mt-1 uppercase italic">{t("panel.cameraDirectional")}</p>
-                {currentConfig.floors?.map((f) => (
-                  <TypeButton
-                    key={f.id}
-                    active={placingType === f.id}
-                    bgClass={f.id === 'lower' ? "bg-amber-400" : "bg-orange-500"}
-                    Icon={GiCctvCamera}
-                    label={t(f.labelKey)}
-                    onClick={() => handleChangeType(f.id)}
-                  />
-                ))}
+              currentConfig.floors?.length > 0 ? (
+                <>
+                  <p className="w-full text-[10px] font-bold text-slate-400 mt-1 uppercase italic">{t("panel.cameraDirectional")}</p>
+                  {currentConfig.floors.map((f) => (
+                    <TypeButton
+                      key={f.id}
+                      active={placingType === f.id}
+                      bgClass={f.id === 'lower' ? "bg-amber-400" : "bg-orange-500"}
+                      Icon={GiCctvCamera}
+                      label={t(f.labelKey)}
+                      onClick={() => handleChangeType(f.id)}
+                    />
+                  ))}
 
-                <p className="w-full text-[10px] font-bold text-slate-400 mt-2 uppercase italic">{t("panel.camera360")}</p>
-                {currentConfig.floors?.map((f) => (
+                  <p className="w-full text-[10px] font-bold text-slate-400 mt-2 uppercase italic">{t("panel.camera360")}</p>
+                  {currentConfig.floors.map((f) => (
+                    <TypeButton
+                      key={`360_${f.id}`}
+                      active={placingType === `cam360_${f.id}`}
+                      bgClass={f.id === 'upper' ? "bg-indigo-500" : "bg-sky-500"}
+                      Icon={TbDeviceComputerCamera}
+                      label={t(f.labelKey)}
+                      onClick={() => handleChangeType(`cam360_${f.id}`)}
+                    />
+                  ))}
+                </>
+              ) : (
+                <>
                   <TypeButton
-                    key={`360_${f.id}`}
-                    active={placingType === `cam360_${f.id}`}
-                    bgClass={f.id === 'upper' ? "bg-indigo-500" : "bg-sky-500"}
-                    Icon={TbDeviceComputerCamera}
-                    label={t(f.labelKey)}
-                    onClick={() => handleChangeType(`cam360_${f.id}`)}
+                    active={placingType === 'lower'}
+                    bgClass="bg-amber-400"
+                    Icon={GiCctvCamera}
+                    label={t("panel.cameraDirectional")}
+                    onClick={() => handleChangeType('lower')}
                   />
-                ))}
-              </>
-            ) : (
+                  <TypeButton
+                    active={placingType === 'cam360'}
+                    bgClass="bg-sky-500"
+                    Icon={TbDeviceComputerCamera}
+                    label={t("panel.camera360")}
+                    onClick={() => handleChangeType('cam360')}
+                  />
+                </>
+              )
+            ) : currentConfig.floors?.length > 0 ? (
               <>
                 <p className="w-full text-[10px] font-bold text-slate-400 mt-1 uppercase italic">{t("deviceMode.sensors")}</p>
-                {currentConfig.floors?.map((f) => {
+                {currentConfig.floors.map((f) => {
                   const sId = `sensor_${f.id}`;
                   return (
                     <TypeButton
@@ -762,6 +785,19 @@ export default function RightPanel({
                   );
                 })}
               </>
+            ) : (
+              <TypeButton
+                active={placingType === 'sensor_lower'}
+                bgClass="bg-[#75B06F]"
+                Icon={({ className }) => (
+                  <div className={`flex -space-x-1 items-center justify-center ${className}`}>
+                    <FaTemperatureQuarter className="w-3 h-3 text-white" />
+                    <WiHumidity className="w-3.5 h-3.5 text-white" />
+                  </div>
+                )}
+                label={t("deviceMode.sensors")}
+                onClick={() => handleChangeType('sensor_lower')}
+              />
             )}
           </div>
         </div>

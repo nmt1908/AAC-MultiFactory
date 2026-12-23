@@ -39,3 +39,6 @@ Bước 4: Thêm script vào `package.json`:
 - `sensorApiBase`: URL lấy danh sách sensor.
 - `storageBase`: URL gốc chứa ảnh cảnh báo (Warning images).
 - `mapImage`: Ảnh sơ đồ mặt bằng của nhà máy đó.
+
+
+5f0b54a9-7314-42bd-9542-55f89cb9f76e

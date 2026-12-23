@@ -15,6 +15,7 @@ const REFRESH_INTERVAL = IS_CH ? 2500 : 500;
 function buildSnapshotUrl(camera, tick = 0) {
     if (!camera) return '';
     const base = currentConfig.snapshotBase;
+    if (!base) return '';
 
     // CH factory: use camera_code in path
     if (base.includes('/snapshot') && !base.includes('/proxy/snapshot')) {

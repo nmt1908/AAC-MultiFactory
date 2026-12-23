@@ -763,7 +763,7 @@ export default function MapView({
                     className={`relative ${editMode ? "cursor-crosshair" : "cursor-default"}`}
                     style={{
                       aspectRatio: currentConfig.aspectRatio,
-                      width: "auto",
+                      width: mapImage || (currentConfig.factoryId === 'ch' && currentConfig.floors?.length) ? "auto" : "min(85vw, 1280px)",
                       maxWidth: "100%",
                       maxHeight: "100%",
                       ["--iconScale"]: 1,
@@ -809,8 +809,10 @@ export default function MapView({
                           />
                         ))}
                       </>
-                    ) : (
+                    ) : mapImage ? (
                       <img src={mapImage} alt="map" className="w-full h-full select-none pointer-events-none opacity-100" />
+                    ) : (
+                      <div className="w-full h-full bg-white border border-dashed border-slate-200 rounded-2xl select-none pointer-events-none" />
                     )}
 
                     {filteredCameras.map((cam, idx) => {

@@ -173,7 +173,7 @@ function CameraMarkerImpl({
 
                     {/* Last Update Time */}
                     <div className="text-[11px] opacity-75 text-center mt-1 pt-1 border-t border-white/20">
-                      {t("sensor.updatedAt")}: {cam.currentReading.receivedAt ? new Date(cam.currentReading.receivedAt).toLocaleTimeString(i18n.language.startsWith('vi') ? 'vi-VN' : i18n.language.startsWith('en') ? 'en-US' : 'zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'}
+                      {t("sensor.updatedAt")}: {cam.currentReading.receivedAt ? new Date(cam.currentReading.receivedAt).toLocaleTimeString(i18n.language?.startsWith('km') ? 'km-KH' : i18n.language?.startsWith('vi') ? 'vi-VN' : i18n.language?.startsWith('en') ? 'en-US' : 'zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'}
                     </div>
                   </div>
                 ) : null}
@@ -195,7 +195,7 @@ function CameraMarkerImpl({
             </div>
             {cam.currentReading.receivedAt && (
               <div className="px-1 py-0.5 rounded bg-black/60 text-white text-[7px] font-medium">
-                {new Date(cam.currentReading.receivedAt).toLocaleTimeString(i18n.language.startsWith('vi') ? 'vi-VN' : i18n.language.startsWith('en') ? 'en-US' : 'zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                {new Date(cam.currentReading.receivedAt).toLocaleTimeString(i18n.language?.startsWith('km') ? 'km-KH' : i18n.language?.startsWith('vi') ? 'vi-VN' : i18n.language?.startsWith('en') ? 'en-US' : 'zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
               </div>
             )}
           </div>

@@ -656,6 +656,7 @@ export default function Home() {
   );
 
   const handleAlertStatusUpdate = useCallback(async (alertId, status, reason) => {
+    if (!currentConfig.apiBase) return;
     try {
       const body = { id: alertId, status };
       if (reason) body.reason = reason;

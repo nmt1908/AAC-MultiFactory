@@ -7,6 +7,12 @@ import { currentConfig } from "../config/factoryConfig";
 
 export default function SplashScreen() {
   const { t } = useTranslation("common");
+  const isCH = currentConfig.factoryId === 'ch';
+  const isSGC = currentConfig.factoryId === 'sgc';
+  const sgcLogoUrl = (import.meta.env.BASE_URL + (import.meta.env.VITE_APP_LOGO || 'logo_sgc.png')).replace(/\/\//g, '/');
+
+  const accentColor = isSGC ? "#7a9319" : isCH ? "#046836" : "#ff8b3a";
+  const glowColor = isSGC ? "#a8be2c" : isCH ? "#10b981" : "#ff8b3a";
 
   return (
     <div className="w-screen h-screen bg-white flex flex-col items-center justify-center text-slate-900">
@@ -21,25 +27,32 @@ export default function SplashScreen() {
         <div
           className="absolute inset-0 rounded-full blur-2xl opacity-50"
           style={{
-            background:
-              "radial-gradient(circle at center, #ff8b3a 0%, transparent 70%)",
+            background: `radial-gradient(circle at center, ${glowColor} 0%, transparent 70%)`,
           }}
         />
-        <Lottie
-          animationData={currentConfig.factoryId === 'ch' ? logoAnimCH : logoAnim}
-          loop
-          autoplay
-          className="relative w-full h-full"
-          style={{
-            width: "100%",
-            height: "100%",
-            objectFit: "contain",
-            pointerEvents: "none",
-          }}
-          rendererSettings={{
-            preserveAspectRatio: "xMidYMid meet",
-          }}
-        />
+        {isSGC ? (
+          <img
+            src={sgcLogoUrl}
+            alt="Can Sports Cambodia Logo"
+            className="relative w-full h-full object-contain animate-pulse select-none pointer-events-none"
+          />
+        ) : (
+          <Lottie
+            animationData={isCH ? logoAnimCH : logoAnim}
+            loop
+            autoplay
+            className="relative w-full h-full"
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "contain",
+              pointerEvents: "none",
+            }}
+            rendererSettings={{
+              preserveAspectRatio: "xMidYMid meet",
+            }}
+          />
+        )}
       </div>
 
       {/* Tên app */}
@@ -52,7 +65,7 @@ export default function SplashScreen() {
           text-center
         "
         style={{
-          color: currentConfig.factoryId === 'ch' ? "#046836" : "#ff8b3a",
+          color: accentColor,
           fontSize: "clamp(24px, 4vh, 36px)",
         }}
       >

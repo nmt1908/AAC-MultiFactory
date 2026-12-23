@@ -15,6 +15,8 @@ export function useSensorWebSocket(wsUrl = DEFAULT_WS_URL) {
     const reconnectTimerRef = useRef(null);
 
     useEffect(() => {
+        if (!wsUrl) return;
+
         const connect = () => {
             const ws = new WebSocket(wsUrl);
             wsRef.current = ws;

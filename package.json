@@ -7,9 +7,11 @@
     "dev": "vite",
     "dev:vg": "vite --mode vg",
     "dev:ch": "vite --mode ch",
+    "dev:sgc": "vite --mode sgc",
     "build": "vite build",
     "build:vg": "vite build --mode vg",
     "build:ch": "vite build --mode ch",
+    "build:sgc": "vite build --mode sgc",
     "lint": "eslint .",
     "preview": "vite preview"
   },

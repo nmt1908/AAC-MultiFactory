@@ -46,7 +46,10 @@ const AppContent = () => {
   return (
     <>
       <Routes>
-        <Route path="/login" element={<Login />} />
+        <Route
+          path="/login"
+          element={currentConfig.authEnabled === false ? <Navigate to="/home" replace /> : <Login />}
+        />
         
         <Route element={<ProtectedRoute />}>
           <Route path="/home" element={<Home />} />
@@ -58,7 +61,7 @@ const AppContent = () => {
       </Routes>
 
       {/* Show unauthorized dialog over any screen if access is lost */}
-      {!hasAccess && (
+      {currentConfig.authEnabled !== false && !hasAccess && (
         <UnauthorizedDialog userData={userData} onLogout={logout} />
       )}
     </>

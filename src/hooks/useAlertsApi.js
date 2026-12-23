@@ -11,13 +11,15 @@ const POLLING_INTERVAL = 5000; // 5 seconds
  */
 export function useAlertsApi(role, editMode, viewCamera, viewedAlert, onPanelStateChange) {
     const [alerts, setAlerts] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(Boolean(currentConfig.apiBase));
     const [error, setError] = useState(null);
 
     // Track previous unseen IDs to detect NEW unseen alerts
     const prevUnseenIdsRef = useRef(new Set());
 
     useEffect(() => {
+        if (!currentConfig.apiBase) return;
+
         const fetchAlerts = async () => {
             try {
                 const res = await fetch(`${currentConfig.apiBase}/warning/recent?role=${role || ''}`, {

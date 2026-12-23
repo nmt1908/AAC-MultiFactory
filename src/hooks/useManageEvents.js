@@ -44,6 +44,12 @@ export function useManageEvents({ initialPage = 1, initialPerPage = 20, userData
     });
 
     const fetchEvents = useCallback(async (pageOverride = null, filtersOverride = null) => {
+        if (!currentConfig.apiBase) {
+            setEvents([]);
+            setLoading(false);
+            setError(null);
+            return;
+        }
         setLoading(true);
         setError(null);
 
@@ -126,6 +132,9 @@ export function useManageEvents({ initialPage = 1, initialPerPage = 20, userData
     };
 
     const updateEventStatus = async (eventId, status, reason) => {
+        if (!currentConfig.apiBase) {
+            return { success: false, msg: 'API server is not configured' };
+        }
         try {
             const body = { id: eventId, status };
             if (reason) body.reason = reason;
