@@ -1,10 +1,10 @@
 // src/screens/Login.jsx
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
 import { FaSignInAlt, FaExclamationCircle, FaSpinner } from "react-icons/fa";
 import { currentConfig } from "../config/factoryConfig";
-import { startSsoLogin } from "../lib/sso";
+import { OAUTH_CLIENT_ID, startSsoLogin } from "../lib/sso";
 import LanguageSwitcher from "../components/LanguageSwitcher";
 import backgroundWithOutLogo from "../assets/images/backgroundWithOutLogo.png";
 
@@ -70,17 +70,36 @@ export default function Login() {
   const { i18n } = useTranslation("common");
   const [error, setError] = useState(() => getInitialLoginError(location.search));
   const [isRedirecting, setIsRedirecting] = useState(false);
+  const autoRedirectedRef = useRef(false);
 
   const langCode = (i18n.language || "vi").slice(0, 2);
   const c = COPY[langCode] || COPY.en;
 
   useEffect(() => {
     const initialErr = getInitialLoginError(location.search);
-    if (initialErr) setError(initialErr);
-    if (sessionStorage.getItem("loginErrorReason")) {
-      sessionStorage.removeItem("loginErrorReason");
+    if (initialErr) {
+      setError(initialErr);
+      if (sessionStorage.getItem("loginErrorReason")) {
+        sessionStorage.removeItem("loginErrorReason");
+      }
+      return;
     }
-  }, [location.search]);
+
+    if (autoRedirectedRef.current || !OAUTH_CLIENT_ID) return;
+    autoRedirectedRef.current = true;
+    setIsRedirecting(true);
+
+    const returnTo = location.state?.from?.pathname || "/home";
+    startSsoLogin({ returnTo, uiLocales: langCode }).catch((err) => {
+      console.error("[Login] Auto SSO redirect failed:", err);
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Không thể khởi tạo đăng nhập SSO."
+      );
+      setIsRedirecting(false);
+    });
+  }, [langCode, location.search, location.state]);
 
   const handleSsoLogin = async () => {
     setError("");
