@@ -182,6 +182,7 @@ export default function MapView({
   onZoomChange, // callback để thông báo zoom level cho parent
   selectedFloor,
   onFloorChange,
+  dynamicFloors = [],
 }) {
   const containerRef = useRef(null);
 
@@ -688,7 +689,7 @@ export default function MapView({
                 </button>
 
                 {/* Level Switcher (CH only) */}
-                <LevelSwitcher selectedFloor={selectedFloor} onFloorChange={onFloorChange} />
+                <LevelSwitcher selectedFloor={selectedFloor} onFloorChange={onFloorChange} dynamicFloors={dynamicFloors} />
 
                 {/* Device Mode Toggle */}
                 {!editMode && (

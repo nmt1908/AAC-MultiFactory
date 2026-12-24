@@ -10,6 +10,10 @@ import {
     IoLayersOutline,
     IoTimeOutline,
     IoCameraOutline,
+    IoEyeOffOutline,
+    IoArrowUpOutline,
+    IoArrowDownOutline,
+    IoPencilOutline,
 } from 'react-icons/io5';
 import { currentConfig } from '../config/factoryConfig';
 
@@ -64,6 +68,15 @@ const LABELS = {
         confirmDelete: 'Xóa phiên bản {{floor}} v{{ver}}?',
         okDelete: 'Đã xóa {{floor}} v{{ver}}.',
         errDelete: 'Không thể xóa phiên bản này.',
+        hiddenBadge: 'Đang ẩn',
+        hideFloor: 'Ẩn tầng trên bản đồ',
+        showFloor: 'Hiện tầng trên bản đồ',
+        renameFloor: 'Đổi tên hiển thị tầng',
+        promptRename: 'Nhập tên hiển thị mới cho {{floor}}:',
+        moveUp: 'Chuyển lên trước',
+        moveDown: 'Chuyển xuống sau',
+        okFloorUpdate: 'Đã cập nhật tầng {{floor}}.',
+        errFloorUpdate: 'Không thể cập nhật tầng.',
     },
     en: {
         activeTitle: 'Active Layout',
@@ -112,6 +125,15 @@ const LABELS = {
         confirmDelete: 'Delete version {{floor}} v{{ver}}?',
         okDelete: 'Deleted {{floor}} v{{ver}}.',
         errDelete: 'Failed to delete this version.',
+        hiddenBadge: 'Hidden',
+        hideFloor: 'Hide floor on map',
+        showFloor: 'Show floor on map',
+        renameFloor: 'Rename floor',
+        promptRename: 'Enter new display name for {{floor}}:',
+        moveUp: 'Move up',
+        moveDown: 'Move down',
+        okFloorUpdate: 'Updated floor {{floor}}.',
+        errFloorUpdate: 'Failed to update floor.',
     },
     'zh-TW': {
         activeTitle: '目前啟用的配置圖',
@@ -160,6 +182,15 @@ const LABELS = {
         confirmDelete: '確定要刪除 {{floor}} v{{ver}} 嗎？',
         okDelete: '已刪除 {{floor}} v{{ver}}。',
         errDelete: '無法刪除此版本。',
+        hiddenBadge: '已隱藏',
+        hideFloor: '在地圖上隱藏',
+        showFloor: '在地圖上顯示',
+        renameFloor: '重新命名區域',
+        promptRename: '請輸入 {{floor}} 的新顯示名稱：',
+        moveUp: '上移排序',
+        moveDown: '下移排序',
+        okFloorUpdate: '已更新 {{floor}}。',
+        errFloorUpdate: '無法更新區域。',
     },
     km: {
         activeTitle: 'ប្លង់ដែលកំពុងដំណើរការ',
@@ -208,6 +239,15 @@ const LABELS = {
         confirmDelete: 'តើអ្នកចង់លុបកំណែ {{floor}} v{{ver}} មែនទេ?',
         okDelete: 'បានលុប {{floor}} v{{ver}}។',
         errDelete: 'មិនអាចលុបកំណែនេះបានទេ។',
+        hiddenBadge: 'បានលាក់',
+        hideFloor: 'លាក់លើផែនទី',
+        showFloor: 'បង្ហាញលើផែនទី',
+        renameFloor: 'ប្តូរឈ្មោះតំបន់',
+        promptRename: 'បញ្ចូលឈ្មោះបង្ហាញថ្មីសម្រាប់ {{floor}}៖',
+        moveUp: 'រំកិលឡើង',
+        moveDown: 'រំកិលចុះ',
+        okFloorUpdate: 'បានធ្វើបច្ចុប្បន្នភាព {{floor}}។',
+        errFloorUpdate: 'មិនអាចធ្វើបច្ចុប្បន្នភាពតំបន់បានទេ។',
     },
 };
 
@@ -398,9 +438,15 @@ export default function LayoutManagementTab({ userData }) {
     for (const l of layouts) {
         if (!seenFloors.has(l.floor_code)) {
             seenFloors.add(l.floor_code);
-            floorOptions.push({ code: l.floor_code, name: l.floor_name });
+            floorOptions.push({
+                code: l.floor_code,
+                name: l.floor_name,
+                is_hidden: Number(l.is_hidden || 0),
+                sort_order: Number(l.sort_order ?? 0),
+            });
         }
     }
+    floorOptions.sort((a, b) => a.sort_order - b.sort_order || a.code.localeCompare(b.code));
     const activeFloorCode = seenFloors.has(selectedFloorFilter)
         ? selectedFloorFilter
         : floorOptions[0]?.code || 'main';
@@ -409,6 +455,35 @@ export default function LayoutManagementTab({ userData }) {
         : layouts;
     const activeLayout = filteredLayouts.find((l) => Number(l.is_active) === 1) || null;
     const resolveImg = (url) => (url ? `${currentConfig.storageBase}${url}` : '');
+
+    const updateFloorMeta = async (fc, payload) => {
+        setStatus({ type: '', message: '' });
+        try {
+            const res = await fetch(`${currentConfig.apiBase}/layouts/floor/update`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ floor_code: fc, ...payload }),
+            });
+            const data = await res.json();
+            if (data.ret_code === 0) {
+                setStatus({ type: 'success', message: fmt(L.okFloorUpdate, { floor: fc }) });
+                await fetchLayouts();
+            } else {
+                setStatus({ type: 'error', message: data.msg || L.errFloorUpdate });
+            }
+        } catch (err) {
+            setStatus({ type: 'error', message: err.message });
+        }
+    };
+
+    const handleMoveFloor = async (idx, dir) => {
+        const swapIdx = idx + dir;
+        if (swapIdx < 0 || swapIdx >= floorOptions.length) return;
+        const a = floorOptions[idx];
+        const b = floorOptions[swapIdx];
+        await updateFloorMeta(a.code, { sort_order: swapIdx });
+        await updateFloorMeta(b.code, { sort_order: idx });
+    };
 
     return (
         <div className="flex-1 overflow-y-auto p-6 bg-slate-50/60 space-y-6">
@@ -428,28 +503,84 @@ export default function LayoutManagementTab({ userData }) {
                 </div>
             )}
 
-            {/* Floor Filter Pills (when multiple floors exist) */}
-            {floorOptions.length > 1 && (
-                <div className="flex flex-wrap items-center gap-2">
-                    {floorOptions.map((f) => {
+            {/* Floor Management Bar (switch, hide/show, rename, reorder) */}
+            {floorOptions.length > 0 && (
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 flex flex-wrap items-center gap-2">
+                    {floorOptions.map((f, idx) => {
                         const isSelected = f.code === activeFloorCode;
+                        const isHidden = f.is_hidden === 1;
                         return (
-                            <button
+                            <div
                                 key={f.code}
-                                type="button"
-                                onClick={() => {
-                                    setSelectedFloorFilter(f.code);
-                                    setFloorCode(f.code);
-                                    setFloorName(f.name);
-                                }}
-                                className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all ${
+                                className={`flex items-center gap-1 pl-3 pr-1.5 py-1 rounded-full border transition-all ${
                                     isSelected
                                         ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
-                                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
-                                }`}
+                                        : 'bg-slate-50 text-slate-700 border-slate-200'
+                                } ${isHidden ? 'opacity-60' : ''}`}
                             >
-                                {f.name} ({f.code})
-                            </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setSelectedFloorFilter(f.code);
+                                        setFloorCode(f.code);
+                                        setFloorName(f.name);
+                                    }}
+                                    className="text-xs font-bold flex items-center gap-1.5 pr-1"
+                                >
+                                    <span>{f.name}</span>
+                                    <span className={`text-[10px] font-mono ${isSelected ? 'text-slate-300' : 'text-slate-400'}`}>
+                                        ({f.code})
+                                    </span>
+                                    {isHidden && (
+                                        <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-bold">
+                                            {L.hiddenBadge}
+                                        </span>
+                                    )}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const nextName = window.prompt(fmt(L.promptRename, { floor: f.code }), f.name);
+                                        if (nextName && nextName.trim()) {
+                                            updateFloorMeta(f.code, { floor_name: nextName.trim() });
+                                        }
+                                    }}
+                                    className={`p-1 rounded-full ${isSelected ? 'hover:bg-white/15' : 'hover:bg-slate-200'}`}
+                                    title={L.renameFloor}
+                                >
+                                    <IoPencilOutline size={13} />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => updateFloorMeta(f.code, { is_hidden: isHidden ? 0 : 1 })}
+                                    className={`p-1 rounded-full ${isSelected ? 'hover:bg-white/15' : 'hover:bg-slate-200'}`}
+                                    title={isHidden ? L.showFloor : L.hideFloor}
+                                >
+                                    {isHidden ? <IoEyeOffOutline size={14} /> : <IoEyeOutline size={14} />}
+                                </button>
+                                {floorOptions.length > 1 && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            disabled={idx === 0}
+                                            onClick={() => handleMoveFloor(idx, -1)}
+                                            className={`p-1 rounded-full disabled:opacity-30 ${isSelected ? 'hover:bg-white/15' : 'hover:bg-slate-200'}`}
+                                            title={L.moveUp}
+                                        >
+                                            <IoArrowUpOutline size={13} />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={idx === floorOptions.length - 1}
+                                            onClick={() => handleMoveFloor(idx, 1)}
+                                            className={`p-1 rounded-full disabled:opacity-30 ${isSelected ? 'hover:bg-white/15' : 'hover:bg-slate-200'}`}
+                                            title={L.moveDown}
+                                        >
+                                            <IoArrowDownOutline size={13} />
+                                        </button>
+                                    </>
+                                )}
+                            </div>
                         );
                     })}
                 </div>

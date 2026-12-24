@@ -20,6 +20,7 @@ import TopBar from '../components/TopBar';
 import AlertImageDialog from '../components/AlertImageDialog';
 import InspectorWindow from '../components/InspectorWindow';
 import InspectorFullscreen from '../components/InspectorFullscreen';
+import AddCameraOnMapModal from '../components/AddCameraOnMapModal';
 
 import { currentConfig } from '../config/factoryConfig';
 const mapImage = currentConfig.mapImage;
@@ -60,8 +61,11 @@ export default function Home() {
   const [selectedCameraId, setSelectedCameraId] = useState(null);
   const [selectedFloor, setSelectedFloor] = useState(() => {
     if (currentConfig.factoryId === 'vg') return null;
+    if (currentConfig.factoryId === 'sgc') return 'main';
     return currentConfig.floors?.length > 0 ? currentConfig.floors[0].id : null;
   });
+  const [showAddCamModal, setShowAddCamModal] = useState(false);
+  const [addCamInitialPos, setAddCamInitialPos] = useState({ x: 50, y: 50 });
   const [confirmSave, setConfirmSave] = useState(false);
   const [confirmSaveSensor, setConfirmSaveSensor] = useState(false);
   const [viewCamera, setViewCamera] = useState(null);
@@ -70,9 +74,19 @@ export default function Home() {
   const [highlightedCameraId, setHighlightedCameraId] = useState(null);
 
   // ===== API Hooks =====
-  const { cameras, setCameras, activeLayout, saveLayout, deleteCamera: apiDeleteCamera, deleteSensor: apiDeleteSensor } = useLayoutApi(userData?.role);
+  const { cameras, setCameras, activeLayout, floors: dynamicFloors, fetchLayout, saveLayout, deleteCamera: apiDeleteCamera, deleteSensor: apiDeleteSensor } = useLayoutApi(userData?.role, selectedFloor || 'main');
   const { sensorDetails, saveSensorLayout, getSensorListForAllCctv } = useSensorApi();
-  const { allCctv, setAllCctv, totalUnmapped } = useUnmappedCameras();
+  const { allCctv, setAllCctv, totalUnmapped } = useUnmappedCameras(selectedFloor || 'main');
+
+  // Ensure selectedFloor stays aligned with visible dynamic floors
+  useEffect(() => {
+    if (Array.isArray(dynamicFloors) && dynamicFloors.length > 0) {
+      const exists = dynamicFloors.some((f) => f.floor_code === selectedFloor);
+      if (!exists) {
+        setSelectedFloor(dynamicFloors[0].floor_code);
+      }
+    }
+  }, [dynamicFloors, selectedFloor]);
 
   // Panel state change handler cho alerts API
   const handlePanelStateChange = useCallback(({ isPanelOpen: newPanelOpen, viewCamera: newViewCamera }) => {
@@ -795,6 +809,7 @@ export default function Home() {
           aspectRatio={activeLayout?.aspect_ratio}
           selectedFloor={selectedFloor}
           onFloorChange={handleFloorChange}
+          dynamicFloors={dynamicFloors}
           cameras={camerasForMap}
           editMode={editMode}
           alerts={alerts}
@@ -822,6 +837,33 @@ export default function Home() {
         onManageClick={() => navigate('/manage')}
         userData={userData}
         onLogout={() => logout(true)}
+      />
+
+      {/* Quick "+ Camera" button on current layout when Admin is in Edit Mode */}
+      {editMode && (
+        <button
+          type="button"
+          onClick={() => {
+            setAddCamInitialPos({ x: 50, y: 50 });
+            setShowAddCamModal(true);
+          }}
+          className="fixed bottom-6 left-6 z-30 px-4 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-lg flex items-center gap-2 transition-all"
+        >
+          <span>+</span>
+          <span>{t('manageEvents.addCamera', 'Add Camera')}</span>
+        </button>
+      )}
+
+      <AddCameraOnMapModal
+        open={showAddCamModal}
+        onClose={() => setShowAddCamModal(false)}
+        activeLayout={activeLayout}
+        floorCode={selectedFloor || 'main'}
+        initialPos={addCamInitialPos}
+        onSuccess={(msg) => {
+          fetchLayout();
+          showAlert(msg, 'success');
+        }}
       />
 
       {/* RIGHT PANEL */}

@@ -65,13 +65,34 @@ function mapCameraToPayload(cam) {
  * Hook quản lý camera layout API
  * @returns {Object} { cameras, loading, error, fetchLayout, saveLayout, deleteCamera }
  */
-export function useLayoutApi(role) {
+export function useLayoutApi(role, floorCode = 'main') {
     const [cameras, setCameras] = useState([]);
     const [activeLayout, setActiveLayout] = useState(null);
+    const [floors, setFloors] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
-    const fetchLayout = useCallback(async () => {
+    const fetchFloors = useCallback(async () => {
+        if (!currentConfig.apiBase) {
+            setFloors([]);
+            return [];
+        }
+        try {
+            const res = await fetch(`${currentConfig.apiBase}/layouts/floors?include_hidden=0`);
+            if (!res.ok) return [];
+            const data = await res.json();
+            if (data.ret_code === 0 && Array.isArray(data.data)) {
+                setFloors(data.data);
+                return data.data;
+            }
+        } catch (err) {
+            console.error('Load layout floors failed:', err);
+        }
+        return [];
+    }, []);
+
+    const fetchLayout = useCallback(async (overrideFloorCode) => {
+        const targetFloor = overrideFloorCode || floorCode || 'main';
         if (!currentConfig.apiBase) {
             setCameras([]);
             setLoading(false);
@@ -80,7 +101,8 @@ export function useLayoutApi(role) {
         }
         setLoading(true);
         try {
-            const res = await fetch(`${currentConfig.apiBase}/layout/get?role=${role || ''}`, {
+            const params = new URLSearchParams({ role: role || '', floor_code: targetFloor });
+            const res = await fetch(`${currentConfig.apiBase}/layout/get?${params.toString()}`, {
                 method: 'GET',
             });
 
@@ -125,7 +147,7 @@ export function useLayoutApi(role) {
             setError(err);
             setLoading(false);
         }
-    }, [role]);
+    }, [role, floorCode]);
 
     const saveLayout = useCallback(async (camerasToSave) => {
         if (!currentConfig.apiBase) {
@@ -142,6 +164,8 @@ export function useLayoutApi(role) {
                     'Content-Type': 'application/json',
                 },
                 body: JSON.stringify({
+                    floor_code: activeLayout?.floor_code || floorCode || 'main',
+                    layout_version_id: activeLayout?.id,
                     items: payload,
                 }),
             });
@@ -160,7 +184,7 @@ export function useLayoutApi(role) {
             console.error('Save CCTV layout failed:', err);
             throw err;
         }
-    }, []);
+    }, [activeLayout, floorCode]);
 
     const deleteCamera = useCallback(async (cameraCode) => {
         if (!currentConfig.apiBase) {
@@ -172,6 +196,8 @@ export function useLayoutApi(role) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     camera_code: cameraCode,
+                    floor_code: activeLayout?.floor_code || floorCode || 'main',
+                    layout_version_id: activeLayout?.id,
                 }),
             });
 
@@ -189,7 +215,7 @@ export function useLayoutApi(role) {
             console.error('Delete layout failed:', err);
             throw err;
         }
-    }, []);
+    }, [activeLayout, floorCode]);
 
     const deleteSensor = useCallback(async (deviceId) => {
         if (!currentConfig.apiBase) {
@@ -220,7 +246,11 @@ export function useLayoutApi(role) {
         }
     }, []);
 
-    // Fetch layout on mount
+    // Fetch floors & active layout on mount / floor change
+    useEffect(() => {
+        fetchFloors();
+    }, [fetchFloors]);
+
     useEffect(() => {
         fetchLayout();
     }, [fetchLayout]);
@@ -229,8 +259,10 @@ export function useLayoutApi(role) {
         cameras,
         setCameras,
         activeLayout,
+        floors,
         loading,
         error,
+        fetchFloors,
         fetchLayout,
         saveLayout,
         deleteCamera,

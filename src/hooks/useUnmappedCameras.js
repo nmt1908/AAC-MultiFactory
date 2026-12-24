@@ -23,7 +23,7 @@ function mapCctvRow(row) {
  * Hook để fetch danh sách camera chưa map
  * @returns {Object} { allCctv, totalUnmapped, loading, error, setAllCctv }
  */
-export function useUnmappedCameras() {
+export function useUnmappedCameras(floorCode = 'main') {
     const [allCctv, setAllCctv] = useState([]);
     const [totalUnmapped, setTotalUnmapped] = useState(0);
     const [loading, setLoading] = useState(true);
@@ -39,7 +39,8 @@ export function useUnmappedCameras() {
         }
         setLoading(true);
         try {
-            const res = await fetch(`${currentConfig.apiBase}/layout/unmapped`, {
+            const qs = floorCode ? `?floor_code=${encodeURIComponent(floorCode)}` : '';
+            const res = await fetch(`${currentConfig.apiBase}/layout/unmapped${qs}`, {
                 method: 'GET',
             });
 
@@ -87,7 +88,7 @@ export function useUnmappedCameras() {
             setError(err);
             setLoading(false);
         }
-    }, []);
+    }, [floorCode]);
 
     useEffect(() => {
         fetchUnmapped();
