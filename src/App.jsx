@@ -5,6 +5,7 @@ import "./i18n"; // import cấu hình i18n
 import Home from "./screens/Home";
 import SplashScreen from "./screens/SplashScreen";
 import Login from "./screens/Login";
+import AuthCallback from "./screens/AuthCallback";
 import ManageEvents from "./screens/ManageEvents";
 import UnauthorizedDialog from "./components/UnauthorizedDialog";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -49,6 +50,10 @@ const AppContent = () => {
         <Route
           path="/login"
           element={currentConfig.authEnabled === false ? <Navigate to="/home" replace /> : <Login />}
+        />
+        <Route
+          path="/auth/callback"
+          element={currentConfig.authEnabled === false ? <Navigate to="/home" replace /> : <AuthCallback />}
         />
         
         <Route element={<ProtectedRoute />}>

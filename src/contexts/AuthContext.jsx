@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { currentConfig } from '../config/factoryConfig';
 import { getBrowserFingerprint } from '../utils/fingerprint';
 import { useEmployeeAccess } from '../hooks/useEmployeeAccess';
+import { buildSsoLogoutUrl, OAUTH_CLIENT_ID } from '../lib/sso';
 
 const AuthContext = createContext(null);
 const AUTH_ENABLED = currentConfig.authEnabled !== false;
@@ -47,6 +48,9 @@ export const AuthProvider = ({ children }) => {
                                 handleLogout(false);
                             }
                         }
+                    } else if (user.authProvider === 'sso' && user.empno) {
+                        setUserData(user);
+                        setIsAuthenticated(true);
                     }
                 }
             } catch (error) {
@@ -92,6 +96,8 @@ export const AuthProvider = ({ children }) => {
 
     const handleLogout = async (notifyServer = true, reason = '') => {
         if (!AUTH_ENABLED) return;
+        const currentAuthProvider = userData?.authProvider;
+        const currentIdToken = userData?.idToken;
         if (notifyServer && userData?.empno && currentConfig.apiBase) {
             try {
                 await fetch(`${currentConfig.apiBase}/logout`, {
@@ -103,7 +109,9 @@ export const AuthProvider = ({ children }) => {
                 console.error("Logout API failed", e);
             }
         }
+        localStorage.removeItem("authToken");
         localStorage.removeItem("userData");
+        sessionStorage.removeItem("authToken");
         sessionStorage.removeItem("userData");
         setUserData(null);
         setIsAuthenticated(false);
@@ -112,6 +120,11 @@ export const AuthProvider = ({ children }) => {
         if (reason) {
             sessionStorage.setItem("loginErrorReason", reason);
             window.location.href = `${import.meta.env.BASE_URL}login?reason=${reason}`;
+            return;
+        }
+
+        if (notifyServer && currentAuthProvider === 'sso' && OAUTH_CLIENT_ID) {
+            window.location.href = buildSsoLogoutUrl(currentIdToken);
         }
     };
 
