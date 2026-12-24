@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
     IoCloudUploadOutline,
     IoCheckmarkCircleOutline,
@@ -15,6 +16,213 @@ import { currentConfig } from '../config/factoryConfig';
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
 const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
+const LABELS = {
+    vi: {
+        activeTitle: 'Layout đang hoạt động',
+        refresh: 'Làm mới',
+        activeBadge: 'Đang dùng',
+        area: 'Khu vực',
+        sizeRatio: 'Kích thước / Tỷ lệ',
+        cameraCount: 'Số camera gắn trên bản đồ',
+        updatedBy: 'Người cập nhật',
+        noActive: 'Chưa có layout nào đang kích hoạt.',
+        uploadTitle: 'Tải lên phiên bản Layout mới',
+        floorCode: 'Mã khu vực / tầng',
+        floorName: 'Tên khu vực / tầng',
+        fileLabel: 'File ảnh (PNG / JPG / WEBP, tối đa 15 MB)',
+        chooseFile: 'Chọn ảnh',
+        noFile: 'Chưa chọn file nào',
+        noteLabel: 'Ghi chú thay đổi',
+        notePlaceholder: 'VD: Cập nhật mặt bằng xưởng A tháng 12',
+        copyCameras: 'Copy tọa độ camera từ bản Active',
+        activateNow: 'Kích hoạt ngay sau khi upload',
+        uploading: 'Đang tải lên...',
+        uploadBtn: 'Tải lên phiên bản mới',
+        historyTitle: 'Lịch sử phiên bản Layout',
+        loadingHistory: 'Đang tải danh sách phiên bản...',
+        emptyHistory: 'Chưa có phiên bản nào.',
+        colPreview: 'Xem trước',
+        colVersion: 'Phiên bản',
+        colArea: 'Khu vực',
+        colNote: 'Ghi chú',
+        colCamera: 'Camera',
+        colUpdated: 'Cập nhật',
+        colActions: 'Thao tác',
+        activePill: 'ACTIVE',
+        preview: 'Xem trước',
+        activate: 'Kích hoạt',
+        deleteOld: 'Xóa mềm phiên bản cũ',
+        noNote: 'Không có ghi chú',
+        errFileType: 'Chỉ hỗ trợ file ảnh PNG, JPG hoặc WEBP.',
+        errFileSize: 'Dung lượng file vượt quá 15 MB.',
+        errNoFile: 'Vui lòng chọn file ảnh layout.',
+        errLoad: 'Không thể tải danh sách layout.',
+        errUpload: 'Upload thất bại.',
+        okUpload: 'Upload layout thành công!',
+        okActivate: 'Đã kích hoạt {{floor}} v{{ver}}.',
+        errActivate: 'Không thể kích hoạt phiên bản này.',
+        confirmDelete: 'Xóa phiên bản {{floor}} v{{ver}}?',
+        okDelete: 'Đã xóa {{floor}} v{{ver}}.',
+        errDelete: 'Không thể xóa phiên bản này.',
+    },
+    en: {
+        activeTitle: 'Active Layout',
+        refresh: 'Refresh',
+        activeBadge: 'Active',
+        area: 'Area',
+        sizeRatio: 'Size / Ratio',
+        cameraCount: 'Cameras on map',
+        updatedBy: 'Updated by',
+        noActive: 'No active layout yet.',
+        uploadTitle: 'Upload New Layout Version',
+        floorCode: 'Zone / Floor Code',
+        floorName: 'Zone / Floor Name',
+        fileLabel: 'Image file (PNG / JPG / WEBP, max 15 MB)',
+        chooseFile: 'Choose File',
+        noFile: 'No file chosen',
+        noteLabel: 'Change Note',
+        notePlaceholder: 'e.g. Updated Workshop A floor plan',
+        copyCameras: 'Copy camera coordinates from Active version',
+        activateNow: 'Activate immediately after upload',
+        uploading: 'Uploading...',
+        uploadBtn: 'Upload New Version',
+        historyTitle: 'Layout Version History',
+        loadingHistory: 'Loading version history...',
+        emptyHistory: 'No versions yet.',
+        colPreview: 'Preview',
+        colVersion: 'Version',
+        colArea: 'Area',
+        colNote: 'Note',
+        colCamera: 'Cameras',
+        colUpdated: 'Updated',
+        colActions: 'Actions',
+        activePill: 'ACTIVE',
+        preview: 'Preview',
+        activate: 'Activate',
+        deleteOld: 'Delete old version',
+        noNote: 'No note',
+        errFileType: 'Only PNG, JPG, or WEBP images are allowed.',
+        errFileSize: 'File exceeds 15 MB limit.',
+        errNoFile: 'Please select a layout image file.',
+        errLoad: 'Failed to load layouts.',
+        errUpload: 'Upload failed.',
+        okUpload: 'Layout uploaded successfully!',
+        okActivate: 'Activated {{floor}} v{{ver}}.',
+        errActivate: 'Failed to activate this version.',
+        confirmDelete: 'Delete version {{floor}} v{{ver}}?',
+        okDelete: 'Deleted {{floor}} v{{ver}}.',
+        errDelete: 'Failed to delete this version.',
+    },
+    'zh-TW': {
+        activeTitle: '目前啟用的配置圖',
+        refresh: '重新整理',
+        activeBadge: '啟用中',
+        area: '區域',
+        sizeRatio: '尺寸 / 比例',
+        cameraCount: '地圖上的攝影機數量',
+        updatedBy: '更新人員',
+        noActive: '尚無啟用中的配置圖。',
+        uploadTitle: '上傳新版配置圖',
+        floorCode: '區域 / 樓層代碼',
+        floorName: '區域 / 樓層名稱',
+        fileLabel: '圖片檔案（PNG / JPG / WEBP，上限 15 MB）',
+        chooseFile: '選擇檔案',
+        noFile: '未選擇檔案',
+        noteLabel: '變更說明',
+        notePlaceholder: '例：更新 A 區平面配置圖',
+        copyCameras: '從目前啟用版本複製攝影機座標',
+        activateNow: '上傳後立即啟用',
+        uploading: '上傳中...',
+        uploadBtn: '上傳新版本',
+        historyTitle: '配置圖版本歷史紀錄',
+        loadingHistory: '正在載入版本歷史...',
+        emptyHistory: '尚無任何版本。',
+        colPreview: '預覽',
+        colVersion: '版本',
+        colArea: '區域',
+        colNote: '備註',
+        colCamera: '攝影機',
+        colUpdated: '更新時間',
+        colActions: '操作',
+        activePill: '啟用中',
+        preview: '預覽',
+        activate: '啟用',
+        deleteOld: '刪除舊版本',
+        noNote: '無備註',
+        errFileType: '僅支援 PNG、JPG 或 WEBP 圖片檔案。',
+        errFileSize: '檔案大小超過 15 MB 上限。',
+        errNoFile: '請選擇配置圖圖片檔案。',
+        errLoad: '無法載入配置圖清單。',
+        errUpload: '上傳失敗。',
+        okUpload: '配置圖上傳成功！',
+        okActivate: '已啟用 {{floor}} v{{ver}}。',
+        errActivate: '無法啟用此版本。',
+        confirmDelete: '確定要刪除 {{floor}} v{{ver}} 嗎？',
+        okDelete: '已刪除 {{floor}} v{{ver}}。',
+        errDelete: '無法刪除此版本。',
+    },
+    km: {
+        activeTitle: 'ប្លង់ដែលកំពុងដំណើរការ',
+        refresh: 'ផ្ទុកឡើងវិញ',
+        activeBadge: 'កំពុងប្រើ',
+        area: 'តំបន់',
+        sizeRatio: 'ទំហំ / សមាមាត្រ',
+        cameraCount: 'ចំនួនកាមេរ៉ាលើផែនទី',
+        updatedBy: 'ធ្វើបច្ចុប្បន្នភាពដោយ',
+        noActive: 'មិនទាន់មានប្លង់កំពុងដំណើរការទេ។',
+        uploadTitle: 'ផ្ទុកឡើងកំណែប្លង់ថ្មី',
+        floorCode: 'កូដតំបន់ / ជាន់',
+        floorName: 'ឈ្មោះតំបន់ / ជាន់',
+        fileLabel: 'រូបភាព (PNG / JPG / WEBP, អតិបរមា 15 MB)',
+        chooseFile: 'ជ្រើសរើសរូបភាព',
+        noFile: 'មិនទាន់ជ្រើសរើសឯកសារ',
+        noteLabel: 'កំណត់ចំណាំការផ្លាស់ប្តូរ',
+        notePlaceholder: 'ឧទាហរណ៍៖ ធ្វើបច្ចុប្បន្នភាពប្លង់រោងចក្រ A',
+        copyCameras: 'ចម្លងទីតាំងកាមេរ៉ាពីកំណែកំពុងប្រើ',
+        activateNow: 'បើកដំណើរការភ្លាមបន្ទាប់ពីផ្ទុកឡើង',
+        uploading: 'កំពុងផ្ទុកឡើង...',
+        uploadBtn: 'ផ្ទុកឡើងកំណែថ្មី',
+        historyTitle: 'ប្រវត្តិកំណែប្លង់',
+        loadingHistory: 'កំពុងផ្ទុកបញ្ជីកំណែ...',
+        emptyHistory: 'មិនទាន់មានកំណែណាមួយទេ។',
+        colPreview: 'មើលជាមុន',
+        colVersion: 'កំណែ',
+        colArea: 'តំបន់',
+        colNote: 'កំណត់ចំណាំ',
+        colCamera: 'កាមេរ៉ា',
+        colUpdated: 'ធ្វើបច្ចុប្បន្នភាព',
+        colActions: 'សកម្មភាព',
+        activePill: 'កំពុងប្រើ',
+        preview: 'មើលជាមុន',
+        activate: 'បើកដំណើរការ',
+        deleteOld: 'លុបកំណែចាស់',
+        noNote: 'គ្មានកំណត់ចំណាំ',
+        errFileType: 'អនុញ្ញាតតែរូបភាព PNG, JPG ឬ WEBP ប៉ុណ្ណោះ។',
+        errFileSize: 'ទំហំឯកសារលើសពី 15 MB។',
+        errNoFile: 'សូមជ្រើសរើសរូបភាពប្លង់។',
+        errLoad: 'មិនអាចផ្ទុកបញ្ជីប្លង់បានទេ។',
+        errUpload: 'ការផ្ទុកឡើងបានបរាជ័យ។',
+        okUpload: 'បានផ្ទុកឡើងប្លង់ដោយជោគជ័យ!',
+        okActivate: 'បានបើកដំណើរការ {{floor}} v{{ver}}។',
+        errActivate: 'មិនអាចបើកដំណើរការកំណែនេះបានទេ។',
+        confirmDelete: 'តើអ្នកចង់លុបកំណែ {{floor}} v{{ver}} មែនទេ?',
+        okDelete: 'បានលុប {{floor}} v{{ver}}។',
+        errDelete: 'មិនអាចលុបកំណែនេះបានទេ។',
+    },
+};
+
+function getLabels(lang) {
+    if (!lang) return LABELS.vi;
+    if (lang === 'zh-TW' || lang.startsWith('zh')) return LABELS['zh-TW'];
+    if (lang.startsWith('km')) return LABELS.km;
+    if (lang.startsWith('en')) return LABELS.en;
+    return LABELS.vi;
+}
+
+function fmt(tpl, vars) {
+    return Object.entries(vars).reduce((acc, [k, v]) => acc.replaceAll(`{{${k}}}`, v), tpl);
+}
+
 function formatDateTime(value) {
     if (!value) return '-';
     const d = new Date(value);
@@ -23,6 +231,9 @@ function formatDateTime(value) {
 }
 
 export default function LayoutManagementTab({ userData }) {
+    const { i18n } = useTranslation('common');
+    const L = getLabels(i18n.language);
+
     const [layouts, setLayouts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [uploading, setUploading] = useState(false);
@@ -52,14 +263,14 @@ export default function LayoutManagementTab({ userData }) {
             if (data.ret_code === 0 && Array.isArray(data.data)) {
                 setLayouts(data.data);
             } else {
-                setStatus({ type: 'error', message: data.msg || 'Failed to load layouts' });
+                setStatus({ type: 'error', message: data.msg || L.errLoad });
             }
         } catch (err) {
             setStatus({ type: 'error', message: err.message });
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [L.errLoad]);
 
     useEffect(() => {
         fetchLayouts();
@@ -75,11 +286,11 @@ export default function LayoutManagementTab({ userData }) {
         const file = e.target.files?.[0];
         if (!file) return;
         if (!ALLOWED_TYPES.includes(file.type)) {
-            setStatus({ type: 'error', message: 'Chỉ hỗ trợ file ảnh PNG, JPG hoặc WEBP.' });
+            setStatus({ type: 'error', message: L.errFileType });
             return;
         }
         if (file.size > MAX_FILE_BYTES) {
-            setStatus({ type: 'error', message: 'Dung lượng file vượt quá 15 MB.' });
+            setStatus({ type: 'error', message: L.errFileSize });
             return;
         }
         if (previewFileUrl) URL.revokeObjectURL(previewFileUrl);
@@ -91,7 +302,7 @@ export default function LayoutManagementTab({ userData }) {
     const handleUpload = async (e) => {
         e.preventDefault();
         if (!selectedFile) {
-            setStatus({ type: 'error', message: 'Vui lòng chọn file ảnh layout.' });
+            setStatus({ type: 'error', message: L.errNoFile });
             return;
         }
         setUploading(true);
@@ -112,14 +323,14 @@ export default function LayoutManagementTab({ userData }) {
             });
             const data = await res.json();
             if (data.ret_code === 0) {
-                setStatus({ type: 'success', message: data.msg || 'Upload layout thành công!' });
+                setStatus({ type: 'success', message: L.okUpload });
                 setSelectedFile(null);
                 if (previewFileUrl) URL.revokeObjectURL(previewFileUrl);
                 setPreviewFileUrl('');
                 setNote('');
                 await fetchLayouts();
             } else {
-                setStatus({ type: 'error', message: data.msg || 'Upload thất bại.' });
+                setStatus({ type: 'error', message: data.msg || L.errUpload });
             }
         } catch (err) {
             setStatus({ type: 'error', message: err.message });
@@ -139,10 +350,13 @@ export default function LayoutManagementTab({ userData }) {
             });
             const data = await res.json();
             if (data.ret_code === 0) {
-                setStatus({ type: 'success', message: `Đã kích hoạt ${layout.floor_code} v${layout.version}.` });
+                setStatus({
+                    type: 'success',
+                    message: fmt(L.okActivate, { floor: layout.floor_code, ver: layout.version }),
+                });
                 await fetchLayouts();
             } else {
-                setStatus({ type: 'error', message: data.msg || 'Không thể kích hoạt phiên bản này.' });
+                setStatus({ type: 'error', message: data.msg || L.errActivate });
             }
         } catch (err) {
             setStatus({ type: 'error', message: err.message });
@@ -153,7 +367,7 @@ export default function LayoutManagementTab({ userData }) {
 
     const handleDelete = async (layout) => {
         if (Number(layout.is_active) === 1) return;
-        if (!window.confirm(`Xóa phiên bản ${layout.floor_code} v${layout.version}?`)) return;
+        if (!window.confirm(fmt(L.confirmDelete, { floor: layout.floor_code, ver: layout.version }))) return;
         setBusyId(layout.id);
         setStatus({ type: '', message: '' });
         try {
@@ -164,10 +378,13 @@ export default function LayoutManagementTab({ userData }) {
             });
             const data = await res.json();
             if (data.ret_code === 0) {
-                setStatus({ type: 'success', message: `Đã xóa ${layout.floor_code} v${layout.version}.` });
+                setStatus({
+                    type: 'success',
+                    message: fmt(L.okDelete, { floor: layout.floor_code, ver: layout.version }),
+                });
                 await fetchLayouts();
             } else {
-                setStatus({ type: 'error', message: data.msg || 'Không thể xóa phiên bản này.' });
+                setStatus({ type: 'error', message: data.msg || L.errDelete });
             }
         } catch (err) {
             setStatus({ type: 'error', message: err.message });
@@ -245,12 +462,12 @@ export default function LayoutManagementTab({ userData }) {
                     <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
                         <div className="flex items-center gap-2">
                             <IoLayersOutline size={20} className="text-emerald-600" />
-                            <h3 className="font-bold text-slate-900">Layout đang hoạt động</h3>
+                            <h3 className="font-bold text-slate-900">{L.activeTitle}</h3>
                         </div>
                         <button
                             onClick={fetchLayouts}
                             className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors"
-                            title="Refresh"
+                            title={L.refresh}
                         >
                             <IoRefreshOutline size={18} />
                         </button>
@@ -267,26 +484,26 @@ export default function LayoutManagementTab({ userData }) {
                                     className="w-full h-full object-contain"
                                 />
                                 <div className="absolute top-2 left-2 px-2.5 py-1 rounded-full bg-emerald-600 text-white text-xs font-bold shadow">
-                                    Active • {activeLayout.floor_code} v{activeLayout.version}
+                                    {L.activeBadge} • {activeLayout.floor_code} v{activeLayout.version}
                                 </div>
                             </div>
                             <div className="grid grid-cols-2 gap-3 text-xs text-slate-600">
                                 <div>
-                                    <span className="text-slate-400 block">Khu vực</span>
+                                    <span className="text-slate-400 block">{L.area}</span>
                                     <span className="font-semibold text-slate-800">{activeLayout.floor_name}</span>
                                 </div>
                                 <div>
-                                    <span className="text-slate-400 block">Kích thước / Tỷ lệ</span>
+                                    <span className="text-slate-400 block">{L.sizeRatio}</span>
                                     <span className="font-semibold text-slate-800">
                                         {activeLayout.width}×{activeLayout.height} ({activeLayout.aspect_ratio})
                                     </span>
                                 </div>
                                 <div>
-                                    <span className="text-slate-400 block">Số camera gắn trên bản đồ</span>
+                                    <span className="text-slate-400 block">{L.cameraCount}</span>
                                     <span className="font-semibold text-slate-800">{activeLayout.camera_count ?? 0}</span>
                                 </div>
                                 <div>
-                                    <span className="text-slate-400 block">Người cập nhật</span>
+                                    <span className="text-slate-400 block">{L.updatedBy}</span>
                                     <span className="font-semibold text-slate-800">{activeLayout.uploaded_by || 'admin'}</span>
                                 </div>
                             </div>
@@ -297,7 +514,7 @@ export default function LayoutManagementTab({ userData }) {
                             )}
                         </div>
                     ) : (
-                        <div className="p-8 text-center text-sm text-slate-400">Chưa có layout nào đang kích hoạt.</div>
+                        <div className="p-8 text-center text-sm text-slate-400">{L.noActive}</div>
                     )}
                 </div>
 
@@ -305,12 +522,12 @@ export default function LayoutManagementTab({ userData }) {
                 <form onSubmit={handleUpload} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
                     <div className="px-5 py-4 border-b border-slate-100 flex items-center gap-2">
                         <IoCloudUploadOutline size={20} className="text-slate-700" />
-                        <h3 className="font-bold text-slate-900">Tải lên phiên bản Layout mới</h3>
+                        <h3 className="font-bold text-slate-900">{L.uploadTitle}</h3>
                     </div>
                     <div className="p-5 space-y-4 flex-1">
                         <div className="grid grid-cols-2 gap-3">
                             <div>
-                                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Mã khu vực / tầng</label>
+                                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{L.floorCode}</label>
                                 <input
                                     type="text"
                                     value={floorCode}
@@ -320,7 +537,7 @@ export default function LayoutManagementTab({ userData }) {
                                 />
                             </div>
                             <div>
-                                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Tên khu vực / tầng</label>
+                                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{L.floorName}</label>
                                 <input
                                     type="text"
                                     value={floorName}
@@ -332,13 +549,21 @@ export default function LayoutManagementTab({ userData }) {
                         </div>
 
                         <div>
-                            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">File ảnh (PNG / JPG / WEBP, tối đa 15 MB)</label>
-                            <input
-                                type="file"
-                                accept="image/png,image/jpeg,image/webp"
-                                onChange={handleFileChange}
-                                className="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-900 file:text-white hover:file:bg-slate-800 cursor-pointer"
-                            />
+                            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{L.fileLabel}</label>
+                            <div className="flex items-center gap-3">
+                                <label className="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer transition-colors shrink-0">
+                                    {L.chooseFile}
+                                    <input
+                                        type="file"
+                                        accept="image/png,image/jpeg,image/webp"
+                                        onChange={handleFileChange}
+                                        className="hidden"
+                                    />
+                                </label>
+                                <span className="text-xs text-slate-500 truncate">
+                                    {selectedFile ? selectedFile.name : L.noFile}
+                                </span>
+                            </div>
                             {previewFileUrl && (
                                 <div className="mt-2 h-28 bg-slate-100 rounded-lg border border-slate-200 overflow-hidden">
                                     <img src={previewFileUrl} alt="Upload preview" className="w-full h-full object-contain" />
@@ -347,12 +572,12 @@ export default function LayoutManagementTab({ userData }) {
                         </div>
 
                         <div>
-                            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Ghi chú thay đổi</label>
+                            <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">{L.noteLabel}</label>
                             <input
                                 type="text"
                                 value={note}
                                 onChange={(e) => setNote(e.target.value)}
-                                placeholder="VD: Cập nhật mặt bằng xưởng A tháng 12"
+                                placeholder={L.notePlaceholder}
                                 className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-slate-400"
                             />
                         </div>
@@ -365,7 +590,7 @@ export default function LayoutManagementTab({ userData }) {
                                     onChange={(e) => setCopyCameras(e.target.checked)}
                                     className="rounded border-slate-300"
                                 />
-                                Copy tọa độ camera từ bản Active
+                                {L.copyCameras}
                             </label>
                             <label className="flex items-center gap-2 cursor-pointer">
                                 <input
@@ -374,7 +599,7 @@ export default function LayoutManagementTab({ userData }) {
                                     onChange={(e) => setActivateNow(e.target.checked)}
                                     className="rounded border-slate-300"
                                 />
-                                Kích hoạt ngay sau khi upload
+                                {L.activateNow}
                             </label>
                         </div>
 
@@ -384,7 +609,7 @@ export default function LayoutManagementTab({ userData }) {
                             className="w-full py-2.5 bg-slate-900 text-white rounded-xl font-semibold text-sm hover:bg-slate-800 disabled:opacity-50 transition-all flex items-center justify-center gap-2"
                         >
                             <IoCloudUploadOutline size={18} />
-                            {uploading ? 'Đang tải lên...' : 'Tải lên phiên bản mới'}
+                            {uploading ? L.uploading : L.uploadBtn}
                         </button>
                     </div>
                 </form>
@@ -394,25 +619,25 @@ export default function LayoutManagementTab({ userData }) {
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                 <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
                     <h3 className="font-bold text-slate-900">
-                        Lịch sử phiên bản Layout {floorOptions.length > 1 ? `— ${activeFloorCode}` : ''} ({filteredLayouts.length})
+                        {L.historyTitle} {floorOptions.length > 1 ? `— ${activeFloorCode}` : ''} ({filteredLayouts.length})
                     </h3>
                 </div>
                 {loading ? (
-                    <div className="p-8 text-center text-sm text-slate-400">Đang tải danh sách phiên bản...</div>
+                    <div className="p-8 text-center text-sm text-slate-400">{L.loadingHistory}</div>
                 ) : filteredLayouts.length === 0 ? (
-                    <div className="p-8 text-center text-sm text-slate-400">Chưa có phiên bản nào.</div>
+                    <div className="p-8 text-center text-sm text-slate-400">{L.emptyHistory}</div>
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm text-left">
                             <thead className="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
                                 <tr>
-                                    <th className="px-4 py-3">Preview</th>
-                                    <th className="px-4 py-3">Phiên bản</th>
-                                    <th className="px-4 py-3">Khu vực</th>
-                                    <th className="px-4 py-3">Ghi chú</th>
-                                    <th className="px-4 py-3">Camera</th>
-                                    <th className="px-4 py-3">Cập nhật</th>
-                                    <th className="px-4 py-3 text-right">Thao tác</th>
+                                    <th className="px-4 py-3">{L.colPreview}</th>
+                                    <th className="px-4 py-3">{L.colVersion}</th>
+                                    <th className="px-4 py-3">{L.colArea}</th>
+                                    <th className="px-4 py-3">{L.colNote}</th>
+                                    <th className="px-4 py-3">{L.colCamera}</th>
+                                    <th className="px-4 py-3">{L.colUpdated}</th>
+                                    <th className="px-4 py-3 text-right">{L.colActions}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
@@ -433,7 +658,7 @@ export default function LayoutManagementTab({ userData }) {
                                                     <span>v{item.version}</span>
                                                     {isActive && (
                                                         <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-600 text-white">
-                                                            ACTIVE
+                                                            {L.activePill}
                                                         </span>
                                                     )}
                                                 </div>
@@ -464,7 +689,7 @@ export default function LayoutManagementTab({ userData }) {
                                                     <button
                                                         onClick={() => setPreviewModal(item)}
                                                         className="p-2 rounded-lg text-slate-600 hover:bg-slate-200/70 transition-colors"
-                                                        title="Xem trước"
+                                                        title={L.preview}
                                                     >
                                                         <IoEyeOutline size={18} />
                                                     </button>
@@ -476,13 +701,13 @@ export default function LayoutManagementTab({ userData }) {
                                                                 className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50 inline-flex items-center gap-1"
                                                             >
                                                                 <IoCheckmarkCircleOutline size={15} />
-                                                                Kích hoạt
+                                                                {L.activate}
                                                             </button>
                                                             <button
                                                                 disabled={busyId === item.id}
                                                                 onClick={() => handleDelete(item)}
                                                                 className="p-2 rounded-lg text-red-500 hover:bg-red-50 disabled:opacity-50 transition-colors"
-                                                                title="Xóa mềm phiên bản cũ"
+                                                                title={L.deleteOld}
                                                             >
                                                                 <IoTrashOutline size={17} />
                                                             </button>
@@ -515,7 +740,7 @@ export default function LayoutManagementTab({ userData }) {
                                     {previewModal.floor_name} ({previewModal.floor_code}) — v{previewModal.version}
                                 </h4>
                                 <p className="text-xs text-slate-500">
-                                    {previewModal.width}×{previewModal.height} • {previewModal.note || 'Không có ghi chú'}
+                                    {previewModal.width}×{previewModal.height} • {previewModal.note || L.noNote}
                                 </p>
                             </div>
                             <button onClick={() => setPreviewModal(null)} className="p-2 hover:bg-slate-100 rounded-full text-slate-500">

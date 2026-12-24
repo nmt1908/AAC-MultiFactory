@@ -284,6 +284,7 @@ const resources = {
         cctvList: "Danh sách CCTV",
         addCamera: "Thêm Camera",
         aiConfig: "Cấu hình Vùng AI",
+        layoutManagement: "Quản lý Layout",
         stats: {
           total: "Tổng số Camera",
           online: "Đang kết nối",
@@ -731,6 +732,7 @@ const resources = {
         cctvList: "CCTV List",
         addCamera: "Add Camera",
         aiConfig: "AI Config",
+        layoutManagement: "Layout Management",
         stats: {
           total: "Total Cameras",
           online: "Online",
@@ -1174,6 +1176,7 @@ const resources = {
         downloading: "下載中...",
         cctvList: "攝影機清單管理",
         aiConfig: "AI 區域配置",
+        layoutManagement: "配置圖管理",
         stats: {
           total: "攝影機總數",
           online: "在線",
@@ -1615,6 +1618,7 @@ const resources = {
         cctvList: "បញ្ជី CCTV",
         addCamera: "បន្ថែមកាមេរ៉ា",
         aiConfig: "កំណត់រចនាសម្ព័ន្ធ AI",
+        layoutManagement: "គ្រប់គ្រងប្លង់",
         stats: {
           total: "កាមេរ៉ាសរុប",
           online: "កំពុងដំណើរការ",
