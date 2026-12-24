@@ -13,12 +13,12 @@ export const OAUTH_AUTHORIZE_URL = (
 
 export const OAUTH_TOKEN_URL = (
   import.meta.env.VITE_OAUTH_TOKEN_URL ||
-  "http://10.17.1.180:4150/oauth/realms/spg/protocol/openid-connect/token"
+  "http://10.17.1.180:4151/oauth/realms/spg/protocol/openid-connect/token"
 ).trim();
 
 export const OAUTH_USERINFO_URL = (
   import.meta.env.VITE_OAUTH_USERINFO_URL ||
-  "http://10.17.1.180:4150/oauth/realms/spg/protocol/openid-connect/userinfo"
+  "http://10.17.1.180:4151/oauth/realms/spg/protocol/openid-connect/userinfo"
 ).trim();
 
 export const OAUTH_LOGOUT_URL = (
