@@ -84,34 +84,26 @@ export default function AuthCallback() {
         };
 
         const fingerprint = await getBrowserFingerprint();
-        const accessResult = await checkAccess(userData.empno, fingerprint);
+        userData.fingerprint = fingerprint;
 
-        if (accessResult && accessResult.allow) {
-          userData.role = accessResult.role || userData.role;
-          userData.locations = accessResult.locations || [];
-          userData.token = accessResult.session_token || userData.token;
-          userData.refreshToken = accessResult.refresh_token;
-          userData.fingerprint = fingerprint;
-        }
-
-        if (!accessResult.allow) {
-          if (accessResult.reason === "concurrent_login") {
-            const ip = accessResult.detected_ip || "127.0.0.1";
-            navigate(
-              `/login?error=${encodeURIComponent(
-                `Tài khoản đang đăng nhập tại IP: ${ip}. Vui lòng đăng xuất ở thiết bị khác và thử lại.`
-              )}`,
-              { replace: true }
+        try {
+          const accessResult = await checkAccess(userData.empno, fingerprint);
+          if (accessResult && accessResult.allow) {
+            userData.role = accessResult.role || userData.role;
+            userData.locations = accessResult.locations || [];
+            userData.token = accessResult.session_token || userData.token;
+            userData.refreshToken = accessResult.refresh_token;
+          } else {
+            console.warn(
+              "[SSO Callback] Employee whitelist did not return allow=true, proceeding with default SSO user role:",
+              { empno: userData.empno, reason: accessResult?.reason }
             );
-            return;
           }
-
-          localStorage.removeItem("authToken");
-          localStorage.removeItem("userData");
-          sessionStorage.removeItem("authToken");
-          sessionStorage.removeItem("userData");
-          login(userData, false);
-          return;
+        } catch (accessErr) {
+          console.warn(
+            "[SSO Callback] checkEmployeeStatus failed, proceeding with default SSO user role:",
+            accessErr
+          );
         }
 
         localStorage.setItem("authToken", userData.token);
