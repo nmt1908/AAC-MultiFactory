@@ -7,7 +7,7 @@ import {
     IoPencilOutline, IoCheckmarkCircleOutline, IoAddCircleOutline,
     IoSaveOutline, IoRefreshOutline, IoEyeOutline, IoEyeOffOutline,
     IoNotificationsOutline, IoNotificationsOffOutline, IoHelpCircleOutline,
-    IoDocumentTextOutline, IoPeopleOutline
+    IoDocumentTextOutline, IoPeopleOutline, IoLayersOutline
 } from 'react-icons/io5';
 import EventCard from '../components/EventCard';
 import { useManageEvents } from '../hooks/useManageEvents';
@@ -16,6 +16,7 @@ import DateRangePicker from '../components/DateRangePicker';
 import BoundingBoxOverlay from '../components/BoundingBoxOverlay';
 import IncidentReports from './IncidentReports';
 import UserManagement from './UserManagement';
+import LayoutManagementTab from '../components/LayoutManagementTab';
 import { currentConfig } from '../config/factoryConfig';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -462,6 +463,24 @@ export default function ManageEvents() {
                         </button>
                     )}
 
+                    {(currentConfig.simpleAuth || userData?.role === 'admin' || userData?.role === 'product_security' || Number(userData?.is_manager) === 1) && (
+                        <button
+                            onClick={() => {
+                                setActiveTab('layout_management');
+                                setIsSidebarOpen(false);
+                            }}
+                            className={`
+                                w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all
+                                ${activeTab === 'layout_management'
+                                    ? 'bg-slate-800 text-white shadow-inner ring-1 ring-white/10'
+                                    : 'hover:bg-slate-800/50 hover:text-white'}
+                            `}
+                        >
+                            <IoLayersOutline size={20} />
+                            <span className="font-medium text-sm">{t('manageEvents.layoutManagement', 'Quản lý Layout')}</span>
+                        </button>
+                    )}
+
                     {currentConfig.factoryId === 'vg' && (userData?.role === 'admin' || userData?.role === 'product_security') && (
                         <button
                             onClick={() => {
@@ -528,6 +547,7 @@ export default function ManageEvents() {
                                 {activeTab === 'cctv_list' && t('manageEvents.cctvList')}
                                 {activeTab === 'ai_config' && t('manageEvents.aiConfig')}
                                 {activeTab === 'incident_reports' && t('manageEvents.manageIncidentReports')}
+                                {activeTab === 'layout_management' && t('manageEvents.layoutManagement', 'Quản lý Layout')}
                             </h2>
                         </div>
                     </div>
@@ -1127,6 +1147,9 @@ export default function ManageEvents() {
                 ) : activeTab === 'incident_reports' ? (
                     /* Incident Reports Content */
                     <IncidentReports userData={userData} />
+                ) : activeTab === 'layout_management' ? (
+                    /* Layout Version Management Content */
+                    <LayoutManagementTab userData={userData} />
                 ) : activeTab === 'user_management' ? (
                     /* User Management Content */
                     <UserManagement userData={userData} />

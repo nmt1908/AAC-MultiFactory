@@ -70,7 +70,7 @@ export default function Home() {
   const [highlightedCameraId, setHighlightedCameraId] = useState(null);
 
   // ===== API Hooks =====
-  const { cameras, setCameras, saveLayout, deleteCamera: apiDeleteCamera, deleteSensor: apiDeleteSensor } = useLayoutApi(userData?.role);
+  const { cameras, setCameras, activeLayout, saveLayout, deleteCamera: apiDeleteCamera, deleteSensor: apiDeleteSensor } = useLayoutApi(userData?.role);
   const { sensorDetails, saveSensorLayout, getSensorListForAllCctv } = useSensorApi();
   const { allCctv, setAllCctv, totalUnmapped } = useUnmappedCameras();
 
@@ -164,12 +164,15 @@ export default function Home() {
   );
 
   const activeMapImage = useMemo(() => {
+    if (activeLayout?.image_url && currentConfig.storageBase) {
+      return `${currentConfig.storageBase}${activeLayout.image_url}`;
+    }
     if (currentConfig.factoryId === 'ch' && currentConfig.floors && selectedFloor) {
       const floor = currentConfig.floors.find(f => f.id === selectedFloor);
       return floor?.mapImage || currentConfig.mapImage;
     }
     return currentConfig.mapImage; // defaults to mapCH
-  }, [selectedFloor]);
+  }, [selectedFloor, activeLayout]);
 
   const usedCodes = useMemo(
     () =>
@@ -789,6 +792,7 @@ export default function Home() {
         <MapView
           key={mapKey}
           mapImage={activeMapImage}
+          aspectRatio={activeLayout?.aspect_ratio}
           selectedFloor={selectedFloor}
           onFloorChange={handleFloorChange}
           cameras={camerasForMap}

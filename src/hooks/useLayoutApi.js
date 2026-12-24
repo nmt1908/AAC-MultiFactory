@@ -67,6 +67,7 @@ function mapCameraToPayload(cam) {
  */
 export function useLayoutApi(role) {
     const [cameras, setCameras] = useState([]);
+    const [activeLayout, setActiveLayout] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
@@ -113,6 +114,9 @@ export function useLayoutApi(role) {
                     }))
                 : [];
 
+            if (data.layout) {
+                setActiveLayout(data.layout);
+            }
             setCameras([...mappedCams, ...layoutSensors]);
             setLoading(false);
             setError(null);
@@ -224,6 +228,7 @@ export function useLayoutApi(role) {
     return {
         cameras,
         setCameras,
+        activeLayout,
         loading,
         error,
         fetchLayout,

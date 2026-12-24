@@ -163,6 +163,7 @@ const getCombinedFilterOptions = (t, selectedFloor) => {
 
 export default function MapView({
   mapImage,
+  aspectRatio,
   cameras,
   editMode,
   selectedCameraId,
@@ -762,7 +763,7 @@ export default function MapView({
                     ref={containerRef}
                     className={`relative ${editMode ? "cursor-crosshair" : "cursor-default"}`}
                     style={{
-                      aspectRatio: currentConfig.aspectRatio,
+                      aspectRatio: aspectRatio || currentConfig.aspectRatio,
                       width: mapImage || (currentConfig.factoryId === 'ch' && currentConfig.floors?.length) ? "auto" : "min(85vw, 1280px)",
                       maxWidth: "100%",
                       maxHeight: "100%",
