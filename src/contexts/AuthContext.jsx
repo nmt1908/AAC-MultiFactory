@@ -107,6 +107,17 @@ export const AuthProvider = ({ children }) => {
             if (!res.ok) return;
             const json = await res.json();
             if (json?.ret_code === 0 && json.data) {
+                if (json.data.role === 'anonymous') {
+                    console.warn("SGC session token invalid or missing, clearing stale session.");
+                    localStorage.removeItem("authToken");
+                    localStorage.removeItem("userData");
+                    sessionStorage.removeItem("authToken");
+                    sessionStorage.removeItem("userData");
+                    setUserData(null);
+                    setIsAuthenticated(false);
+                    window.location.href = `${import.meta.env.BASE_URL}login?reason=expired`;
+                    return;
+                }
                 setUserData((prev) => {
                     if (!prev) return prev;
                     const nextRole = json.data.role || prev.role;
