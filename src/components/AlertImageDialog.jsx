@@ -27,6 +27,7 @@ function AlertImageDialog({
     onNext, 
     onPrev, 
     onStatusUpdate,
+    canInteract = true,
     hasPrev = false,
     hasNext = false
 }) {
@@ -251,7 +252,11 @@ function AlertImageDialog({
                         </div>
 
                         {/* Event Review Actions */}
-                        {reasonStatus ? (
+                        {!canInteract ? (
+                            <span className="inline-flex items-center px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700">
+                                {i18n.language?.startsWith('zh') ? '僅檢視' : i18n.language?.startsWith('km') ? 'មើលតែប៉ុណ្ណោះ' : i18n.language?.startsWith('en') ? 'View only' : 'Chỉ xem'}
+                            </span>
+                        ) : reasonStatus ? (
                             <div className={`flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-slate-800/60 p-3 rounded-2xl border ${reasonStatus === 'true' ? 'border-emerald-500/20' : 'border-red-500/20'} max-w-lg w-full`}>
                                 <div className="flex-1 flex flex-col gap-1">
                                     <span className={`text-[10px] font-bold ${reasonStatus === 'true' ? 'text-emerald-400' : 'text-red-400'} uppercase tracking-wider text-left`}>

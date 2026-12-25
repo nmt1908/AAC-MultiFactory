@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { currentConfig } from '../config/factoryConfig';
+import { getSgcAuthHeaders } from '../utils/sgcPermissions';
 
 const WARNING_WINDOW_SECONDS = 4 * 60 * 60; // 4 hours
 const POLLING_INTERVAL = 5000; // 5 seconds
@@ -24,6 +25,7 @@ export function useAlertsApi(role, editMode, viewCamera, viewedAlert, onPanelSta
             try {
                 const res = await fetch(`${currentConfig.apiBase}/warning/recent?role=${role || ''}`, {
                     method: 'GET',
+                    headers: { ...getSgcAuthHeaders() },
                 });
 
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);

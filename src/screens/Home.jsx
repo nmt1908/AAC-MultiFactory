@@ -23,6 +23,7 @@ import InspectorFullscreen from '../components/InspectorFullscreen';
 import AddCameraOnMapModal from '../components/AddCameraOnMapModal';
 
 import { currentConfig } from '../config/factoryConfig';
+import { getSgcAuthHeaders, isSgcAdmin, canInteractCamera } from '../utils/sgcPermissions';
 const mapImage = currentConfig.mapImage;
 
 // Lottie animations
@@ -74,7 +75,7 @@ export default function Home() {
   const [highlightedCameraId, setHighlightedCameraId] = useState(null);
 
   // ===== API Hooks =====
-  const { cameras, setCameras, activeLayout, floors: dynamicFloors, fetchLayout, saveLayout, deleteCamera: apiDeleteCamera, deleteSensor: apiDeleteSensor } = useLayoutApi(userData?.role, selectedFloor || 'main');
+  const { cameras, setCameras, activeLayout, floors: dynamicFloors, loading: layoutLoading, fetchLayout, saveLayout, deleteCamera: apiDeleteCamera, deleteSensor: apiDeleteSensor } = useLayoutApi(userData?.role, selectedFloor || 'main', userData?.empno || '');
   const { sensorDetails, saveSensorLayout, getSensorListForAllCctv } = useSensorApi();
   const { allCctv, setAllCctv, totalUnmapped } = useUnmappedCameras(selectedFloor || 'main');
 
@@ -680,7 +681,7 @@ export default function Home() {
       if (userData?.empno) body.empno = userData.empno;
       const response = await fetch(`${currentConfig.apiBase}/updateEventStatus`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getSgcAuthHeaders(userData) },
         body: JSON.stringify(body)
       });
       const data = await response.json();
@@ -689,15 +690,11 @@ export default function Home() {
         if (viewedAlert?.id === alertId) {
           setViewedAlert(prev => ({ ...prev, status }));
         }
-        // Always update local view if confirmed
-        if (viewedAlert?.id === alertId) {
-          setViewedAlert(prev => ({ ...prev, status }));
-        }
       }
     } catch (err) {
       console.error("Update status failed:", err);
     }
-  }, [viewedAlert, userData?.empno]);
+  }, [viewedAlert, userData]);
 
   const viewedAlertIndex = useMemo(() => {
     if (!viewedAlert || !alerts.length) return -1;
@@ -829,6 +826,35 @@ export default function Home() {
         />
       </div>
 
+      {/* Empty state when SGC regular user has no camera permissions */}
+      {currentConfig.factoryId === 'sgc' && !isSgcAdmin(userData) && !layoutLoading && cameras.length === 0 && dynamicFloors.length === 0 && (
+        <div className="fixed inset-0 z-10 pointer-events-none flex items-center justify-center p-6">
+          <div className="pointer-events-auto max-w-md w-full bg-white/95 backdrop-blur-md border border-slate-200 shadow-2xl rounded-2xl p-6 text-center space-y-2">
+            <div className="w-12 h-12 mx-auto rounded-full bg-amber-50 text-amber-600 flex items-center justify-center text-xl font-bold border border-amber-200">
+              !
+            </div>
+            <h3 className="text-base font-bold text-slate-900">
+              {i18n.language?.startsWith('zh')
+                ? '尚未分配攝影機權限'
+                : i18n.language?.startsWith('km')
+                  ? 'មិនទាន់មានសិទ្ធិមើលកាមេរ៉ាទេ'
+                  : i18n.language?.startsWith('en')
+                    ? 'No Camera Permissions Assigned'
+                    : 'Chưa được cấp quyền xem camera'}
+            </h3>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              {i18n.language?.startsWith('zh')
+                ? '您的帳號目前沒有可檢視的攝影機，請聯絡系統管理員（Admin）進行權限設定。'
+                : i18n.language?.startsWith('km')
+                  ? 'គណនីរបស់អ្នកមិនទាន់ត្រូវបានកំណត់សិទ្ធិមើលកាមេរ៉ាណាមួយទេ។ សូមទាក់ទងអ្នកគ្រប់គ្រង (Admin)។'
+                  : i18n.language?.startsWith('en')
+                    ? 'Your account does not currently have access to any cameras. Please contact an administrator.'
+                    : 'Tài khoản của bạn chưa được cấp quyền xem camera nào. Vui lòng liên hệ Quản trị viên (Admin).'}
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* TOP BAR */}
       <TopBar
         editMode={editMode}
@@ -883,6 +909,7 @@ export default function Home() {
         alerts={alerts}
         onAlertClick={handleAlertClick}
         onAlertStatusUpdate={handleAlertStatusUpdate}
+        canInteractAlert={(camCode) => canInteractCamera(userData, camCode)}
         viewCamera={viewCamera}
 
       />
@@ -932,6 +959,7 @@ export default function Home() {
         onNext={handleNextAlert}
         onPrev={handlePrevAlert}
         onStatusUpdate={handleAlertStatusUpdate}
+        canInteract={viewedAlert ? canInteractCamera(userData, viewedAlert.camera_code) : false}
         hasNext={viewedAlertIndex < alerts.length - 1}
         hasPrev={viewedAlertIndex > 0}
       />

@@ -165,7 +165,7 @@ const configs = {
     sgc: {
         name: 'Can Sports Cambodia (SGC)',
         authEnabled: true,
-        simpleAuth: true,
+        simpleAuth: false,
         hasFloors: false,
         apiOrigin: sgcOrigin,
         fallbackOrigins: buildSgcFallbackOrigins(sgcOrigin),

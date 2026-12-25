@@ -17,7 +17,9 @@ import BoundingBoxOverlay from '../components/BoundingBoxOverlay';
 import IncidentReports from './IncidentReports';
 import UserManagement from './UserManagement';
 import LayoutManagementTab from '../components/LayoutManagementTab';
+import SgcUserRoleTab from '../components/SgcUserRoleTab';
 import { currentConfig } from '../config/factoryConfig';
+import { canInteractCamera } from '../utils/sgcPermissions';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import ConfirmDialog from '../components/ConfirmDialog';
 
@@ -53,6 +55,7 @@ export default function ManageEvents() {
     const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
     const isSGC = currentConfig.factoryId === 'sgc';
+    const isSgcRegularUser = isSGC && currentConfig.authEnabled !== false && userData?.role !== 'admin';
     const locationLangs = isSGC ? ['km', 'en', 'cn'] : ['vi', 'en', 'cn'];
     const defaultLocationObj = isSGC ? { km: '', en: '', cn: '' } : { vi: '', en: '', cn: '' };
 
@@ -408,7 +411,7 @@ export default function ManageEvents() {
                         </button>
                     )}
 
-                    {!isAreaManager && !['guard_cctv', 'guard_backgate'].includes(userData?.role) && (
+                    {!isAreaManager && !isSgcRegularUser && !['guard_cctv', 'guard_backgate'].includes(userData?.role) && (
                         <>
                             <button
                                 onClick={() => {
@@ -481,7 +484,7 @@ export default function ManageEvents() {
                         </button>
                     )}
 
-                    {currentConfig.factoryId === 'vg' && (userData?.role === 'admin' || userData?.role === 'product_security') && (
+                    {(currentConfig.factoryId === 'vg' || currentConfig.factoryId === 'sgc') && (userData?.role === 'admin' || userData?.role === 'product_security') && (
                         <button
                             onClick={() => {
                                 setActiveTab('user_management');
@@ -548,6 +551,7 @@ export default function ManageEvents() {
                                 {activeTab === 'ai_config' && t('manageEvents.aiConfig')}
                                 {activeTab === 'incident_reports' && t('manageEvents.manageIncidentReports')}
                                 {activeTab === 'layout_management' && t('manageEvents.layoutManagement', 'Quản lý Layout')}
+                                {activeTab === 'user_management' && t('manageEvents.userManagement', 'Phân quyền')}
                             </h2>
                         </div>
                     </div>
@@ -753,14 +757,18 @@ export default function ManageEvents() {
                                                     </div>
                                                 </div>
 
-                                                {currentConfig.factoryId === 'vg' &&
+                                                {(currentConfig.factoryId === 'vg' || isSGC) &&
                                                     ['smartphone', 'intruder', 'fire'].includes(selectedEvent.event_code) &&
-                                                    !selectedEvent.status && (
+                                                    (!selectedEvent.status || selectedEvent.status === 'unseen') && (
                                                         <div className="pt-4 border-t border-slate-100">
                                                             <label className="text-[10px] font-bold text-slate-400 capitalize tracking-widest block mb-3">
                                                                 {t('manageEvents.feedback.title')}
                                                             </label>
-                                                            {reasonStatus ? (
+                                                            {isSGC && !canInteractCamera(userData, selectedEvent.camera_code) ? (
+                                                                <div className="py-2.5 px-3 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 text-xs font-semibold text-center">
+                                                                    {i18n.language?.startsWith('zh') ? '僅檢視' : i18n.language?.startsWith('km') ? 'មើលតែប៉ុណ្ណោះ' : i18n.language?.startsWith('en') ? 'View only' : 'Chỉ xem'}
+                                                                </div>
+                                                            ) : reasonStatus ? (
                                                                 <div className={`space-y-3 p-3 bg-slate-50 border ${reasonStatus === 'true' ? 'border-green-100' : 'border-red-100'} rounded-2xl`}>
                                                                     <div className="flex flex-col gap-1">
                                                                         <span className={`text-[10px] font-bold ${reasonStatus === 'true' ? 'text-green-500' : 'text-red-500'} uppercase tracking-wider text-left`}>
@@ -1152,7 +1160,11 @@ export default function ManageEvents() {
                     <LayoutManagementTab userData={userData} />
                 ) : activeTab === 'user_management' ? (
                     /* User Management Content */
-                    <UserManagement userData={userData} />
+                    currentConfig.factoryId === 'sgc' ? (
+                        <SgcUserRoleTab userData={userData} />
+                    ) : (
+                        <UserManagement userData={userData} />
+                    )
                 ) : null}
             </div>
 

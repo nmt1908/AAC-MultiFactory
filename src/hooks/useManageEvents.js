@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { currentConfig } from '../config/factoryConfig';
+import { getSgcAuthHeaders } from '../utils/sgcPermissions';
 
 export function useManageEvents({ initialPage = 1, initialPerPage = 20, userData } = {}) {
     // Data State
@@ -64,6 +65,7 @@ export function useManageEvents({ initialPage = 1, initialPerPage = 20, userData
                 sort_by: 'created_at',
                 sort_order: 'desc',
                 role: userData?.role || '',
+                empno: userData?.empno || '',
             };
 
             if (currentFilters.cameraCode) body.camera_code = currentFilters.cameraCode;
@@ -75,6 +77,7 @@ export function useManageEvents({ initialPage = 1, initialPerPage = 20, userData
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
+                    ...getSgcAuthHeaders(userData),
                 },
                 body: JSON.stringify(body),
             });
@@ -141,7 +144,7 @@ export function useManageEvents({ initialPage = 1, initialPerPage = 20, userData
             if (userData?.empno) body.empno = userData.empno;
             const response = await fetch(`${currentConfig.apiBase}/updateEventStatus`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...getSgcAuthHeaders(userData) },
                 body: JSON.stringify(body)
             });
             const data = await response.json();

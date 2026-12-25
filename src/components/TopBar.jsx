@@ -5,6 +5,7 @@ import EditModeButton from './EditModeButton';
 import UserProfileMenu from './UserProfileMenu';
 import ManageButton from './ManageButton';
 import { currentConfig } from '../config/factoryConfig';
+import { hasAnyCameraPermission } from '../utils/sgcPermissions';
 
 /**
  * Top Bar Component - combines language switcher, mode indicator, edit button, and user profile
@@ -31,7 +32,11 @@ function TopBar({ editMode, onToggleEditMode, onChangeLanguage, onManageClick, u
                     isCHManager;
 
     // Quyền chỉ vào màn hình manage
-    const canManage = isAdmin || userData?.role === 'area_manager' || userData?.role === 'guard_cctv' || userData?.role === 'guard_backgate';
+    const canManage = isAdmin ||
+        (currentConfig.factoryId === 'sgc' && hasAnyCameraPermission(userData)) ||
+        userData?.role === 'area_manager' ||
+        userData?.role === 'guard_cctv' ||
+        userData?.role === 'guard_backgate';
 
     return (
         <div className="absolute top-4 right-6 z-0 flex items-center gap-3">

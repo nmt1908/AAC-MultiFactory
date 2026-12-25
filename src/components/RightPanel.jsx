@@ -52,6 +52,7 @@ export default function RightPanel({
   onAlertClick,
   viewCamera = null,
   onAlertStatusUpdate,
+  canInteractAlert = () => true,
 }) {
   const { t, i18n } = useTranslation("common");
 
@@ -435,6 +436,7 @@ export default function RightPanel({
                 </div>
 
                 {/* Direct Action Buttons - Added below preview */}
+                {canInteractAlert(alert.camera_code) ? (
                 <div className="px-2 pb-2 flex gap-1.5 border-t border-slate-100 bg-white/50 pt-2">
                   <button
                     onClick={(e) => {
@@ -472,6 +474,13 @@ export default function RightPanel({
                     {t("manageEvents.feedback.unclear") || "Không rõ"}
                   </button>
                 </div>
+                ) : (
+                  <div className="px-2 pb-2 pt-1.5 border-t border-slate-100 bg-slate-50/70 flex justify-end">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200/80 text-slate-600">
+                      {i18n.language?.startsWith('zh') ? '僅檢視' : i18n.language?.startsWith('km') ? 'មើលតែប៉ុណ្ណោះ' : i18n.language?.startsWith('en') ? 'View only' : 'Chỉ xem'}
+                    </span>
+                  </div>
+                )}
 
                 {/* FEEDBACK REASON INPUT - hiện khi click Correct / Incorrect */}
                 {feedbackInput?.alertId === alert.id && (

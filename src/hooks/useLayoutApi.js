@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { currentConfig } from '../config/factoryConfig';
+import { getSgcAuthHeaders } from '../utils/sgcPermissions';
 
 const DEFAULT_RANGES = {
     upper: 100,
@@ -41,6 +42,7 @@ function mapLayoutRowToCamera(row) {
         status: row.status || '',
         location_json: loc,
         ip: row.ip || '',
+        permission: row.permission || 'interact',
     };
 }
 
@@ -65,7 +67,7 @@ function mapCameraToPayload(cam) {
  * Hook quản lý camera layout API
  * @returns {Object} { cameras, loading, error, fetchLayout, saveLayout, deleteCamera }
  */
-export function useLayoutApi(role, floorCode = 'main') {
+export function useLayoutApi(role, floorCode = 'main', userEmpno = '') {
     const [cameras, setCameras] = useState([]);
     const [activeLayout, setActiveLayout] = useState(null);
     const [floors, setFloors] = useState([]);
@@ -78,7 +80,9 @@ export function useLayoutApi(role, floorCode = 'main') {
             return [];
         }
         try {
-            const res = await fetch(`${currentConfig.apiBase}/layouts/floors?include_hidden=0`);
+            const res = await fetch(`${currentConfig.apiBase}/layouts/floors?include_hidden=0`, {
+                headers: { ...getSgcAuthHeaders() },
+            });
             if (!res.ok) return [];
             const data = await res.json();
             if (data.ret_code === 0 && Array.isArray(data.data)) {
@@ -89,7 +93,7 @@ export function useLayoutApi(role, floorCode = 'main') {
             console.error('Load layout floors failed:', err);
         }
         return [];
-    }, []);
+    }, [role, userEmpno]);
 
     const fetchLayout = useCallback(async (overrideFloorCode) => {
         const targetFloor = overrideFloorCode || floorCode || 'main';
@@ -104,6 +108,7 @@ export function useLayoutApi(role, floorCode = 'main') {
             const params = new URLSearchParams({ role: role || '', floor_code: targetFloor });
             const res = await fetch(`${currentConfig.apiBase}/layout/get?${params.toString()}`, {
                 method: 'GET',
+                headers: { ...getSgcAuthHeaders() },
             });
 
             if (!res.ok) {
@@ -147,7 +152,7 @@ export function useLayoutApi(role, floorCode = 'main') {
             setError(err);
             setLoading(false);
         }
-    }, [role, floorCode]);
+    }, [role, floorCode, userEmpno]);
 
     const saveLayout = useCallback(async (camerasToSave) => {
         if (!currentConfig.apiBase) {

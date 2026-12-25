@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import FisheyeQuadView from './FisheyeQuadView';
 
 import { currentConfig } from '../config/factoryConfig';
+import { appendSgcSnapshotAuth } from '../utils/sgcPermissions';
 
 const FISHEYE_EXCEPT_CODES = ['B2006_WR', 'B2009_WR'];
 const IS_CH = currentConfig.factoryId === 'ch';
@@ -23,11 +24,11 @@ function buildSnapshotUrl(camera, tick = 0) {
         return `${base}/${encodeURIComponent(camera.code)}?_=${tick}`;
     }
 
-    // VG factory fallback (proxy via ip) - UNCHANGED
+    // VG/SGC factory fallback (proxy via ip)
     const u = new URL(base);
     u.searchParams.set('ip', camera.ip || '');
     u.searchParams.set('_', String(tick));
-    return u.toString();
+    return appendSgcSnapshotAuth(u.toString());
 }
 
 /**

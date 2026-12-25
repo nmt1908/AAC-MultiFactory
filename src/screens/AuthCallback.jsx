@@ -91,15 +91,18 @@ export default function AuthCallback() {
           if (accessResult && accessResult.allow) {
             userData.role = accessResult.role || userData.role;
             userData.locations = accessResult.locations || [];
+            userData.cameraPermissions = accessResult.camera_permissions || {};
             userData.token = accessResult.session_token || userData.token;
             userData.refreshToken = accessResult.refresh_token;
           } else {
+            userData.cameraPermissions = {};
             console.warn(
               "[SSO Callback] Employee whitelist did not return allow=true, proceeding with default SSO user role:",
               { empno: userData.empno, reason: accessResult?.reason }
             );
           }
         } catch (accessErr) {
+          userData.cameraPermissions = {};
           console.warn(
             "[SSO Callback] checkEmployeeStatus failed, proceeding with default SSO user role:",
             accessErr
