@@ -11,14 +11,14 @@ export function useEmployeeAccess() {
      * @param {string} empno
      * @param {string} fingerprintHash - Mã định danh phần cứng
      */
-    const checkAccess = async (empno, fingerprintHash) => {
+    const checkAccess = async (empno, fingerprintHash, accessToken = null) => {
         if (!empno) return { allow: false, role: 'user' };
 
         setLoading(true);
         setError(null);
 
         try {
-            return await checkSingleEmpno(empno, fingerprintHash);
+            return await checkSingleEmpno(empno, fingerprintHash, accessToken);
         } catch (err) {
             console.error('[Access] Employee access check failed:', {
                 empno,
@@ -96,14 +96,18 @@ export function useEmployeeAccess() {
     /**
      * Check single empno against API
      */
-    const checkSingleEmpno = async (empno, fingerprintHash) => {
+    const checkSingleEmpno = async (empno, fingerprintHash, accessToken = null) => {
+        const headers = {
+            'Content-Type': 'application/json',
+        };
+        if (accessToken) {
+            headers['Authorization'] = `Bearer ${accessToken}`;
+        }
         const { response, usedUrl, durationMs, usedFallback, attempts } = await fetchWithFallback(
             buildApiCandidates('/api/cctv/checkEmployeeStatus'),
             {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
+                headers,
                 body: JSON.stringify({
                     empno,
                     fingerprint_hash: fingerprintHash
@@ -165,6 +169,7 @@ export function useEmployeeAccess() {
                 allow: true,
                 role: data.role || 'user',
                 locations: data.locations || [],
+                camera_permissions: data.camera_permissions || {},
                 session_token: data.session_token || null,
                 refresh_token: data.refresh_token || null // Trả về mã 7 ngày
             };

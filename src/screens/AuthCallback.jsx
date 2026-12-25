@@ -63,13 +63,15 @@ export default function AuthCallback() {
         );
 
         const empno =
-          ssoUser.employeeId ||
           ssoUser.adAccount ||
           ssoUser.preferredUsername ||
+          ssoUser.employeeId ||
           ssoUser.sub;
 
         const userData = {
           empno,
+          adAccount: ssoUser.adAccount,
+          employeeId: ssoUser.employeeId,
           name: ssoUser.name,
           username: ssoUser.preferredUsername,
           email: ssoUser.email,
@@ -87,7 +89,7 @@ export default function AuthCallback() {
         userData.fingerprint = fingerprint;
 
         try {
-          const accessResult = await checkAccess(userData.empno, fingerprint);
+          const accessResult = await checkAccess(userData.empno, fingerprint, tokens.access_token);
           if (accessResult && accessResult.allow) {
             userData.role = accessResult.role || userData.role;
             userData.locations = accessResult.locations || [];
